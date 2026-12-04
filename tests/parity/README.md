@@ -24,6 +24,7 @@ inputs, with a tolerance of 1e-6:
 | `data_zscore`, `significant_hits`, `adjusted_pvalues`, `log_adjusted_pvalues` | identical |
 | `oligo_hit_counts`, `sample_hit_counts`, `data_peptide_annotation_table` | identical |
 | `data_sample_annotation_table` | differs, expected |
+| `data_peptide_annotation_table` | differs, expected |
 
 Counts being identical is the important one: it shows that bowtie2 2.5.5 in a
 pinned container reproduces what the host bowtie2 produced, and that filtering
@@ -43,3 +44,31 @@ were staged at a different path.
 when `--run_edgeR` is set. The harness reports them as missing if the
 reference run had them and the new run did not; that is a configuration
 difference, not a regression.
+
+## Result for the module extraction (alignment path)
+
+Re-run after `workflows/alignment.nf` was split into `modules/local` and the
+sample identity moved into a meta map. Compared against the containerised run
+that preceded it, every analysis table is unchanged:
+
+```
+unchanged: adjusted_pvalues, data_counts, data_cpm, data_enrichment,
+           data_sample_annotation_table, data_size_factors, data_zscore,
+           log_adjusted_pvalues, oligo_hit_counts, sample_hit_counts,
+           significant_hits
+changed, and expected: data_peptide_annotation_table (duplicate 'id' column
+           removed, because the peptide identifier is now the index)
+no unexpected differences
+```
+
+That covers the parts most likely to break in this kind of move: counts are
+produced per sample by a different module, under a different process name,
+with the index built once and shared, and they come out identical.
+
+## A note on missing values
+
+An earlier version of `compare.py` reported 9,964 differing cells in
+`pdb_id`, which was wrong: the column was identical, but comparing it as
+strings made every empty cell differ, because a missing value does not compare
+equal to itself. Cells that are missing on both sides now count as equal.
+It is worth remembering that a comparison tool can be the thing that is broken.

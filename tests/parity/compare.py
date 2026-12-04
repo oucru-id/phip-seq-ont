@@ -39,6 +39,11 @@ EXPECTED_DIFFERENCES = {
         "alignment statistics are now selected by name instead of by line "
         "position, and samtools is pinned to a different version"
     ),
+    "data_peptide_annotation_table": (
+        "the duplicate 'id' column is gone: the peptide identifier is now the "
+        "index, instead of the index being row order and 'id' being carried "
+        "alongside it"
+    ),
 }
 
 
@@ -110,7 +115,12 @@ def compare_frames(old, new, tolerance):
                     f"(largest {worst:g})"
                 )
         else:
-            mismatches = int((left.astype(str) != right.astype(str)).sum())
+            # Missing on both sides counts as equal. Without this, columns of
+            # pandas' string dtype report every empty cell as a difference,
+            # because NA does not compare equal to itself.
+            both_missing = left.isna() & right.isna()
+            differing = ~both_missing & (left.astype(str) != right.astype(str))
+            mismatches = int(differing.sum())
             if mismatches:
                 problems.append(f"{column}: {mismatches} cells differ")
 
