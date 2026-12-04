@@ -23,7 +23,7 @@ workflow PREPARE_REFERENCE {
             .mix(PEPTIDE_FASTA.out.versions, BOWTIE2_BUILD.out.versions)
 
     emit:
-        peptide_table = VALIDATE_PEPTIDE_TABLE.out.csv
+        peptide_table = PEPTIDE_FASTA.out.peptide_table
         fasta         = PEPTIDE_FASTA.out.fasta
         index         = BOWTIE2_BUILD.out.index
         versions      = versions
