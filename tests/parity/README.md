@@ -72,3 +72,37 @@ An earlier version of `compare.py` reported 9,964 differing cells in
 strings made every empty cell differ, because a missing value does not compare
 equal to itself. Cells that are missing on both sides now count as equal.
 It is worth remembering that a comparison tool can be the thing that is broken.
+
+## Result for normalisation, export and relabelling
+
+The exported tables now carry sample names instead of phippery's integer
+positions, so comparing against an earlier run needs the names mapped back:
+
+```bash
+python3 tests/parity/compare.py OLD/wide_data NEW/wide_data \
+    --map-columns NEW/pipeline_info/sample_id_map.csv
+```
+
+With that mapping, every table is unchanged:
+
+```
+unchanged: adjusted_pvalues, data_counts, data_cpm, data_enrichment,
+           data_peptide_annotation_table, data_sample_annotation_table,
+           data_size_factors, data_zscore, log_adjusted_pvalues,
+           oligo_hit_counts, sample_hit_counts, significant_hits
+no unexpected differences
+```
+
+The rename reaches further than the exported matrices, which is the point of
+doing it once and early:
+
+| Before | After |
+|---|---|
+| `wide_data/data_zscore.csv.gz` columns `0,1,2,...` | columns `neg1,neg2,80_1,...` |
+| `virusscore/split_hits/hits/0.csv.gz` | `.../neg1.csv.gz` |
+| `fhir/0.fhir.json` | `fhir/neg1.fhir.json` |
+| `sample_hit_counts` indexed `0,1,2,...` | indexed `neg1,neg2,80_1,...` |
+
+`sample_hit_counts` is indexed by sample rather than by peptide, so the
+mapping is applied to its index as well. Its values are identical either way
+(18, 24 and 541 hits for the first three samples in both runs).

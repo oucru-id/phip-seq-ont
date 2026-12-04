@@ -136,6 +136,13 @@ def main(argv=None):
     parser.add_argument("--tolerance", type=float, default=1e-6)
     parser.add_argument("--only", action="append", help="Compare only this table (repeatable)")
     parser.add_argument(
+        "--map-columns",
+        metavar="SAMPLE_ID_MAP",
+        help="sample_id_map.csv. Renames sample_ID columns in the new tables back to "
+             "the integer ids used by the old ones, so a run that renamed its columns "
+             "can still be compared cell for cell against one that did not.",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Treat expected differences as failures too",
@@ -143,6 +150,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     old_dir, new_dir = Path(args.old_dir), Path(args.new_dir)
+
+    column_map = {}
+    if args.map_columns:
+        mapping = pd.read_csv(args.map_columns)
+        for column in ("sample_id", "sample_ID"):
+            if column not in mapping.columns:
+                print(f"{args.map_columns}: missing column '{column}'", file=sys.stderr)
+                return 1
+        column_map = {str(row.sample_ID): str(row.sample_id) for row in mapping.itertuples()}
+        print(f"mapping {len(column_map)} sample columns back to integer ids\n")
     old_tables = {table_name(p): p for p in sorted(old_dir.glob("*.csv*"))}
     new_tables = {table_name(p): p for p in sorted(new_dir.glob("*.csv*"))}
 
@@ -165,6 +182,14 @@ def main(argv=None):
         except (ValueError, OSError) as error:
             changed.append((name, [f"could not be read: {error}"]))
             continue
+
+        if column_map:
+            new = new.rename(columns=column_map)
+            # Some tables are indexed by sample rather than by peptide, so the
+            # renamed labels appear in the index instead of the columns.
+            index_labels = [str(label) for label in new.index]
+            if index_labels and all(label in column_map for label in index_labels):
+                new.index = [column_map[label] for label in index_labels]
 
         problems = compare_frames(old, new, args.tolerance)
         if not problems:
