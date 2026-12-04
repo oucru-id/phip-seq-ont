@@ -18,16 +18,16 @@ process CREATE_FHIR {
     path "versions.yml",     emit: versions
 
     script:
-    // Identity and contact details are supplied at run time. A metadata file
-    // that is not provided is staged as NO_FILE and simply left out, so the
-    // bundle omits those elements rather than inventing them.
+    // Identity and contact details are supplied at run time. A metadata slot
+    // that is not provided is staged as its own NO_FILE placeholder and left
+    // out, so the bundle omits those elements rather than inventing them.
     def args = []
-    if (organization_metadata.name != 'NO_FILE') args << "--organization-metadata ${organization_metadata}"
-    if (practitioner_metadata.name != 'NO_FILE') args << "--practitioner-metadata ${practitioner_metadata}"
-    if (patient_metadata.name      != 'NO_FILE') args << "--patient-metadata ${patient_metadata}"
-    if (specimen_metadata.name     != 'NO_FILE') args << "--specimen-metadata ${specimen_metadata}"
-    if (params.fhir_profile_base)                args << "--fhir-profile-base '${params.fhir_profile_base}'"
-    if (params.fhir_identifier_system_base)      args << "--identifier-system-base '${params.fhir_identifier_system_base}'"
+    if (!organization_metadata.name.startsWith('NO_FILE')) args << "--organization-metadata ${organization_metadata}"
+    if (!practitioner_metadata.name.startsWith('NO_FILE')) args << "--practitioner-metadata ${practitioner_metadata}"
+    if (!patient_metadata.name.startsWith('NO_FILE'))      args << "--patient-metadata ${patient_metadata}"
+    if (!specimen_metadata.name.startsWith('NO_FILE'))     args << "--specimen-metadata ${specimen_metadata}"
+    if (params.fhir_profile_base)           args << "--fhir-profile-base '${params.fhir_profile_base}'"
+    if (params.fhir_identifier_system_base) args << "--identifier-system-base '${params.fhir_identifier_system_base}'"
     """
     phipseq-fhir.py \\
         --zscore ${zscore_data} \\
@@ -61,18 +61,23 @@ workflow FHIR {
         virus_score_files
 
     main:
-        def no_file = file("${projectDir}/assets/NO_FILE", checkIfExists: true)
+        // Nextflow refuses to stage two inputs with the same filename in one
+        // task, so each optional metadata slot gets its own placeholder.
+        def no_org      = file("${projectDir}/assets/NO_FILE_ORGANIZATION", checkIfExists: true)
+        def no_prac     = file("${projectDir}/assets/NO_FILE_PRACTITIONER", checkIfExists: true)
+        def no_patient  = file("${projectDir}/assets/NO_FILE_PATIENT", checkIfExists: true)
+        def no_specimen = file("${projectDir}/assets/NO_FILE_SPECIMEN", checkIfExists: true)
 
         CREATE_FHIR(
             dump_wide_csv
                 .flatten()
-                .filter { path -> path.toString().contains('zscore') },
+                .filter { path -> path.name.contains('zscore') },
             peptide_table,
             virus_score_files,
-            params.fhir_organization_metadata ? file(params.fhir_organization_metadata, checkIfExists: true) : no_file,
-            params.fhir_practitioner_metadata ? file(params.fhir_practitioner_metadata, checkIfExists: true) : no_file,
-            params.fhir_patient_metadata      ? file(params.fhir_patient_metadata,      checkIfExists: true) : no_file,
-            params.fhir_specimen_metadata     ? file(params.fhir_specimen_metadata,     checkIfExists: true) : no_file
+            params.fhir_organization_metadata ? file(params.fhir_organization_metadata, checkIfExists: true) : no_org,
+            params.fhir_practitioner_metadata ? file(params.fhir_practitioner_metadata, checkIfExists: true) : no_prac,
+            params.fhir_patient_metadata      ? file(params.fhir_patient_metadata,      checkIfExists: true) : no_patient,
+            params.fhir_specimen_metadata     ? file(params.fhir_specimen_metadata,     checkIfExists: true) : no_specimen
         )
 
     emit:
