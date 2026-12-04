@@ -117,6 +117,19 @@
           "default": true,
           "description": "Pool counts across peptides whose oligo inserts are identical.",
           "fa_icon": "fas fa-clone"
+        },
+        "sam_flag_filter": {
+          "type": "string",
+          "default": "0x904",
+          "description": "SAM flags excluded before counting: unmapped, secondary, supplementary.",
+          "help_text": "Deliberately not a MAPQ filter. bowtie2 defines MAPQ as the uniqueness of the best alignment against the next best, and about half of this library shares identical oligo inserts, so those reads have low MAPQ by construction."
+        },
+        "min_reference_length": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Leave peptides with a shorter insert out of the alignment reference.",
+          "help_text": "Filtered peptides are also removed from the peptide table used downstream, so counts and annotations stay aligned. 0 keeps every peptide."
         }
       }
     },
@@ -146,6 +159,27 @@
           "minimum": 0,
           "description": "Minimum z-score for a peptide to count as enriched.",
           "fa_icon": "fas fa-filter"
+        },
+        "zscore_min_peptides_per_bin": {
+          "type": "integer",
+          "default": 300,
+          "minimum": 1,
+          "description": "Smallest bin the beads-only model will form.",
+          "help_text": "Peptides are binned by their abundance in the beads-only controls and each sample is compared against its bin. With fewer peptides than this, every peptide shares one bin."
+        },
+        "zscore_lower_quantile": {
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Lower quantile limit of the beads-only fit."
+        },
+        "zscore_upper_quantile": {
+          "type": "number",
+          "default": 0.95,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Upper quantile limit of the beads-only fit."
         },
         "edgeR_threshold": {
           "type": "number",

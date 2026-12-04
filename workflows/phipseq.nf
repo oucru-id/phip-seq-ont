@@ -9,8 +9,6 @@ IEDB annotation, visualisation and the dashboard with no message at all.
 Every optional stage is gated by its own flag, and each flag is actually read.
 */
 
-include { STATS      } from './statistics.nf'
-include { DSOUT      } from './output.nf'
 include { FDR        } from './fdr.nf'
 include { VIRUSSCORE } from './virusscore.nf'
 include { IEDB       } from './iedb_annotation.nf'
@@ -23,6 +21,8 @@ include { INPUT_CHECK       } from '../subworkflows/local/input_check.nf'
 include { PREPARE_REFERENCE } from '../subworkflows/local/prepare_reference.nf'
 include { ALIGN_COUNT       } from '../subworkflows/local/align_count.nf'
 include { MAKE_DATASET      } from '../subworkflows/local/make_dataset.nf'
+include { NORMALIZE         } from '../subworkflows/local/normalize.nf'
+include { EXPORT            } from '../subworkflows/local/export.nf'
 
 include { asFlag; oligoMetadata } from '../subworkflows/local/utils_params.nf'
 
@@ -43,10 +43,10 @@ workflow PHIPSEQ {
         PREPARE_REFERENCE.out.peptide_table
     )
 
-    STATS(MAKE_DATASET.out.dataset)
-    DSOUT(STATS.out)
+    NORMALIZE(MAKE_DATASET.out.dataset)
+    EXPORT(NORMALIZE.out.dataset, INPUT_CHECK.out.id_map)
 
-    ch_wide   = DSOUT.out.wide
+    ch_wide   = EXPORT.out.wide
     ch_zscore = ch_wide.flatten().filter { path -> path.name.contains('zscore') }
 
     // Hit calling. Downstream stages read its output rather than the raw wide
@@ -109,6 +109,6 @@ workflow PHIPSEQ {
     // Organism-level summaries. This stage existed in the repository but was
     // never called by the entry workflow.
     if (asFlag(params.summarize_by_organism)) {
-        AGG(DSOUT.out.binary, DSOUT.out.wide, DSOUT.out.tall)
+        AGG(EXPORT.out.binary, EXPORT.out.wide, EXPORT.out.tall)
     }
 }
