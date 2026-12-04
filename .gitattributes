@@ -1,0 +1,11 @@
+# Normalise line endings in the repository: LF in git, LF on checkout.
+# The pre-refactor tree was CRLF throughout, which broke `#!` shebangs and
+# `set -euo pipefail` when scripts ran inside Linux containers.
+* text=auto eol=lf
+
+# Binary / fixture files that must not be touched.
+*.png binary
+*.gz binary
+*.bam binary
+*.cif binary
+*.pdb binary

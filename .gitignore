@@ -1,0 +1,51 @@
+# Nextflow runtime
+work/
+.nextflow/
+.nextflow.log*
+results/
+results_*/
+*.html.bak
+singularity_cache/
+timeline*.html
+trace*.txt
+
+# Old result trees kept outside version control
+IEDB_COV_*/
+IEDB_VIR3_*/
+
+# Python / local environments
+venv/
+myenv/
+medaka-env/
+path/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor / OS noise
+._wb/
+*:Zone.Identifier
+.DS_Store
+.idea/
+.vscode/
+
+# Large reference data: pass these as parameters, never commit them
+*.fastq
+*.fastq.gz
+*.pod5
+*.bam
+*.bai
+epitope_full*.tsv
+*_library_clean.csv
+VIR3_clean*.csv
+
+# Filled-in FHIR metadata contains personal data. Only the header-only
+# templates under assets/metadata_templates/ belong in git.
+*_metadata_filled.csv
+patient_metadata.csv
+practitioner_metadata.csv
+organization_metadata.csv
+specimen_metadata.csv
+!assets/metadata_templates/*.csv

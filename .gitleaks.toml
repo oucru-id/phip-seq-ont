@@ -1,0 +1,51 @@
+# gitleaks configuration for phip-seq-ont.
+#
+# Beyond the default secret rules, this adds rules for the personal data that
+# was previously hardcoded in the FHIR generator: national identity numbers,
+# practitioner licence numbers, phone numbers and e-mail addresses.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "indonesian-nik"
+description = "Indonesian national identity number (NIK), 16 digits"
+regex = '''(?i)(nik|no_ktp|identity_?number)["'\s:=]{1,6}[0-9]{16}'''
+tags = ["pii"]
+
+[[rules]]
+id = "bare-16-digit-id"
+description = "Bare 16-digit identifier in source (likely a NIK)"
+regex = '''["'][0-9]{16}["']'''
+tags = ["pii"]
+[rules.allowlist]
+paths = ['''(?i)(tests?/|docs?/)''']
+
+[[rules]]
+id = "practitioner-licence"
+description = "Practitioner licence / registration number (STR/SIP)"
+regex = '''(?i)(str|sip|licence|license)_?(number|no|num)["'\s:=]{1,6}[A-Z0-9./-]{8,}'''
+tags = ["pii"]
+
+[[rules]]
+id = "email-address"
+description = "E-mail address in source"
+regex = '''[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'''
+tags = ["pii"]
+[rules.allowlist]
+regexes = [
+  '''(?i)(noreply@|example\.(com|org)|@oucru\.org|users\.noreply\.github\.com)''',
+]
+
+[[rules]]
+id = "indonesian-phone"
+description = "Indonesian phone number"
+regex = '''(\+62|\b62|\b0)8[1-9][0-9]{6,10}\b'''
+tags = ["pii"]
+
+[allowlist]
+description = "Paths that never contain secrets or personal data"
+paths = [
+  '''\.gitleaks\.toml''',
+  '''assets/metadata_templates/.*\.csv''',
+]
