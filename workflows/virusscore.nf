@@ -3,7 +3,6 @@
 nextflow.enable.dsl=2
 
 process split_significant_hits {
-    publishDir "$params.results/virusscore/split_hits", mode: 'copy', overwrite: true
 
     input:
         path significant_hits
@@ -44,7 +43,6 @@ EOF
 }
 
 process calculate_virus_scores {
-    publishDir "$params.results/virusscore/scores", mode: 'copy', overwrite: true
     
     input:
         tuple path(hits_file), path(oligo_metadata), val(level), val(epitope_len)

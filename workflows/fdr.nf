@@ -3,7 +3,6 @@
 nextflow.enable.dsl=2
 
 process zscore_fdr_analysis {
-    publishDir "$params.results/wide_data/", mode: 'copy', overwrite: true
     
     input:
         path(zscore_file)

@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/oucru-id/phip-seq-ont/main/nextflow_schema.json",
+  "title": "oucru-id/phip-seq-ont pipeline parameters",
+  "description": "PhIP-Seq analysis pipeline for Oxford Nanopore sequencing data",
+  "type": "object",
+  "$defs": {
+    "input_output": {
+      "title": "Input and output",
+      "type": "object",
+      "description": "Sample table, reference tables and where results go.",
+      "required": ["sample_table", "peptide_table", "outdir"],
+      "properties": {
+        "sample_table": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "mimetype": "text/csv",
+          "description": "CSV with one row per library: sample_ID, control_status, fastq_filepath.",
+          "help_text": "control_status must be empirical, beads_only or library. At least two beads_only samples are needed for z-score fitting.",
+          "fa_icon": "fas fa-file-csv"
+        },
+        "peptide_table": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "mimetype": "text/csv",
+          "description": "CSV describing the peptide library: id, oligo, peptide, Organism, Species, Protein.",
+          "fa_icon": "fas fa-file-csv"
+        },
+        "oligo_metadata": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "Peptide metadata used for virus scoring. Defaults to the peptide table.",
+          "fa_icon": "fas fa-file-csv"
+        },
+        "iedb_tsv": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "IEDB epitope export (TSV, two-row header). Required when IEDB annotation is enabled.",
+          "fa_icon": "fas fa-database"
+        },
+        "pdb_dir": {
+          "type": "string",
+          "format": "directory-path",
+          "exists": true,
+          "description": "Directory of PDB/mmCIF structures. Required when the dashboard is enabled.",
+          "fa_icon": "fas fa-cube"
+        },
+        "reads_dir": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Directory that relative fastq_filepath entries resolve against. Defaults to the launch directory.",
+          "fa_icon": "fas fa-folder-open"
+        },
+        "fastq_stream_func": {
+          "type": "string",
+          "default": "zcat",
+          "enum": ["zcat", "cat"],
+          "description": "Use zcat for gzipped FASTQ, cat for plain FASTQ.",
+          "fa_icon": "fas fa-file-archive"
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "default": "results",
+          "description": "Output directory. May be a gs:// path.",
+          "fa_icon": "fas fa-folder-open"
+        },
+        "publish_dir_mode": {
+          "type": "string",
+          "default": "copy",
+          "enum": ["copy", "copyNoFollow", "link", "rellink", "symlink", "move"],
+          "description": "How results are published from the work directory.",
+          "hidden": true
+        },
+        "dataset_prefix": {
+          "type": "string",
+          "default": "data",
+          "description": "Filename prefix for the exported dataset tables.",
+          "hidden": true
+        },
+        "output_wide_csv": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Export wide-format CSV tables. Required by every downstream stage.",
+          "fa_icon": "fas fa-table"
+        },
+        "output_tall_csv": {
+          "type": ["boolean", "string"],
+          "description": "Export tall-format CSV tables.",
+          "fa_icon": "fas fa-table"
+        },
+        "output_pickle_xarray": {
+          "type": ["boolean", "string"],
+          "description": "Export the xarray dataset as a binary pickle.",
+          "fa_icon": "fas fa-archive"
+        }
+      }
+    },
+    "alignment": {
+      "title": "Alignment",
+      "type": "object",
+      "description": "Read alignment against the peptide-encoding oligo reference.",
+      "properties": {
+        "bowtie2_args": {
+          "type": "string",
+          "default": "--local --very-sensitive-local",
+          "description": "Extra bowtie2 arguments.",
+          "help_text": "Local alignment is used because nanopore reads carry indels and the oligo inserts are short. About half of the VIR3 library shares identical inserts, so MAPQ is not a useful filter: duplicate references are pooled afterwards instead.",
+          "fa_icon": "fas fa-align-left"
+        },
+        "replicate_sequence_counts": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Pool counts across peptides whose oligo inserts are identical.",
+          "fa_icon": "fas fa-clone"
+        }
+      }
+    },
+    "normalisation": {
+      "title": "Normalisation and hit calling",
+      "type": "object",
+      "description": "Enrichment layers and the significance rule.",
+      "properties": {
+        "run_cpm_enr_workflow": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Compute counts-per-million fold enrichment."
+        },
+        "run_zscore_fit_predict": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Fit the beads-only model and compute z-scores."
+        },
+        "run_zscore_fdr_analysis": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Call hits from z-scores with Benjamini-Hochberg correction."
+        },
+        "zscore_threshold": {
+          "type": "number",
+          "default": 3.5,
+          "minimum": 0,
+          "description": "Minimum z-score for a peptide to count as enriched.",
+          "fa_icon": "fas fa-filter"
+        },
+        "edgeR_threshold": {
+          "type": "number",
+          "default": 0.05,
+          "description": "BH-adjusted p-value cutoff for edgeR hits."
+        },
+        "run_edgeR": {
+          "type": ["boolean", "string"],
+          "description": "Run edgeR differential enrichment."
+        },
+        "run_BEER": {
+          "type": ["boolean", "string"],
+          "description": "Run BEER. Requires run_edgeR, whose PhIPData object it consumes."
+        }
+      }
+    },
+    "virus_score": {
+      "title": "Virus score",
+      "type": "object",
+      "description": "Per-organism exposure scores built from called hits.",
+      "properties": {
+        "run_virus_score_analysis": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Compute virus scores. Requires run_zscore_fdr_analysis."
+        },
+        "virus_score_level": {
+          "type": "string",
+          "default": "Species",
+          "description": "Peptide-table column to group peptides by."
+        },
+        "virus_score_epitope_len": {
+          "type": "integer",
+          "default": 7,
+          "minimum": 1,
+          "description": "Shared amino-acid run length at which two hit peptides count as the same epitope."
+        }
+      }
+    },
+    "iedb": {
+      "title": "IEDB annotation",
+      "type": "object",
+      "description": "Matching enriched peptides against known epitopes.",
+      "properties": {
+        "run_iedb_annotation": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Annotate enriched peptides against the IEDB export."
+        },
+        "epitope_length_min": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 1,
+          "description": "Shortest IEDB epitope to consider.",
+          "help_text": "Values below about 8 match almost everything by chance, which makes the novel-peptide output meaningless."
+        },
+        "epitope_length_max": {
+          "type": "integer",
+          "default": 35,
+          "description": "Longest IEDB epitope to consider."
+        },
+        "max_workers": {
+          "type": "integer",
+          "default": 4,
+          "minimum": 1,
+          "description": "CPUs requested for the IEDB annotation step."
+        },
+        "chunk_size": {
+          "type": "integer",
+          "default": 100,
+          "description": "Row chunk size when streaming the IEDB export.",
+          "hidden": true
+        }
+      }
+    },
+    "aggregation": {
+      "title": "Organism-level aggregation",
+      "type": "object",
+      "description": "Optional per-organism summary tables.",
+      "properties": {
+        "summarize_by_organism": {
+          "type": ["boolean", "string"],
+          "description": "Summarise hits by organism. Requires public_epitopes_csv."
+        },
+        "peptide_org_col": {
+          "type": "string",
+          "default": "Organism",
+          "description": "Peptide-table column naming the source organism."
+        },
+        "peptide_seq_col": {
+          "type": "string",
+          "default": "peptide",
+          "description": "Peptide-table column holding the amino-acid sequence."
+        },
+        "max_overlap": {
+          "type": "integer",
+          "default": 7,
+          "description": "Maximum allowed overlap between reported peptides."
+        },
+        "sample_grouping_col": {
+          "type": "string",
+          "description": "Sample-table column mapping replicates to samples."
+        },
+        "public_epitopes_csv": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "CSV of public epitopes."
+        },
+        "public_epitopes_col": {
+          "type": "string",
+          "default": "peptide_translate",
+          "description": "Column in the public epitopes CSV holding the amino-acid sequence."
+        }
+      }
+    },
+    "fhir": {
+      "title": "FHIR reporting",
+      "type": "object",
+      "description": "Base FHIR R4 by default. Identity and contact details are supplied at run time and never stored in this repository.",
+      "properties": {
+        "output_fhir_report": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Build a FHIR Bundle per sample."
+        },
+        "fhir_observations": {
+          "type": "string",
+          "default": "hits",
+          "enum": ["hits", "all"],
+          "description": "Emit Observations for significant peptides only, or for every peptide.",
+          "help_text": "'all' produces roughly one Observation per peptide per sample, which was about 226 MB for six samples of the VIR3 library."
+        },
+        "fhir_min_virus_score": {
+          "type": "integer",
+          "default": 1,
+          "description": "Minimum virus score reported as an Observation."
+        },
+        "fhir_profile_base": {
+          "type": "string",
+          "description": "Base URL of an implementation guide's StructureDefinitions. Omit for base FHIR R4."
+        },
+        "fhir_identifier_system_base": {
+          "type": "string",
+          "description": "Base URL for generated identifier systems. Omit to emit identifiers without a system."
+        },
+        "fhir_organization_metadata": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "CSV of reporting-organization details. See assets/metadata_templates."
+        },
+        "fhir_practitioner_metadata": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "CSV of reporting-practitioner details. See assets/metadata_templates."
+        },
+        "fhir_patient_metadata": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "CSV of patient details, keyed by sample. See assets/metadata_templates."
+        },
+        "fhir_specimen_metadata": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "CSV of specimen details, keyed by sample. Collection times come from here and are never invented."
+        }
+      }
+    },
+    "reporting": {
+      "title": "Visualisation and dashboard",
+      "type": "object",
+      "properties": {
+        "run_visualization": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Build heatmaps. Requires run_virus_score_analysis."
+        },
+        "run_streamlit": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Build the Streamlit dashboard and structure viewers. Requires pdb_dir."
+        },
+        "deploy_streamlit": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Print instructions for serving the generated dashboard."
+        },
+        "streamlit_port": {
+          "type": "integer",
+          "default": 8501,
+          "description": "Port written into the dashboard launch script."
+        }
+      }
+    },
+    "resources": {
+      "title": "Resource ceilings",
+      "type": "object",
+      "description": "Upper bounds applied to every task request.",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "default": 16,
+          "minimum": 1,
+          "description": "Maximum CPUs for any single task.",
+          "hidden": true
+        },
+        "max_memory": {
+          "type": "string",
+          "default": "64.GB",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(K|M|G|T)?B$",
+          "description": "Maximum memory for any single task.",
+          "hidden": true
+        },
+        "max_time": {
+          "type": "string",
+          "default": "48.h",
+          "pattern": "^(\\d+\\.?\\s*(s|m|h|d|day)\\s*)+$",
+          "description": "Maximum time for any single task.",
+          "hidden": true
+        },
+        "slurm_queue": {
+          "type": "string",
+          "description": "Queue used by the slurm profile.",
+          "hidden": true
+        },
+        "slurm_account": {
+          "type": "string",
+          "description": "Account used by the slurm profile.",
+          "hidden": true
+        },
+        "google_project": {
+          "type": "string",
+          "description": "Google Cloud project used by the gcp profile.",
+          "hidden": true
+        },
+        "google_location": {
+          "type": "string",
+          "default": "asia-southeast2",
+          "description": "Google Cloud location used by the gcp profile.",
+          "hidden": true
+        },
+        "validate_params": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Validate parameters against this schema.",
+          "hidden": true
+        }
+      }
+    },
+    "retired": {
+      "title": "Retired parameters",
+      "type": "object",
+      "description": "Kept only so that an old command line fails with an explanation instead of being silently ignored.",
+      "properties": {
+        "results": { "type": "string", "description": "Renamed to outdir.", "hidden": true },
+        "reads_prefix": { "type": "string", "description": "Renamed to reads_dir.", "hidden": true },
+        "bowtie_optional_args": { "type": "string", "description": "Renamed to bowtie2_args.", "hidden": true },
+        "iedb_database": { "type": "string", "description": "Renamed to iedb_tsv.", "hidden": true },
+        "version": { "type": "string", "description": "Removed: use the manifest version.", "hidden": true },
+        "neutralization_db": { "type": "string", "description": "Removed with the neutralization scoring stage.", "hidden": true }
+      }
+    }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/input_output" },
+    { "$ref": "#/$defs/alignment" },
+    { "$ref": "#/$defs/normalisation" },
+    { "$ref": "#/$defs/virus_score" },
+    { "$ref": "#/$defs/iedb" },
+    { "$ref": "#/$defs/aggregation" },
+    { "$ref": "#/$defs/fhir" },
+    { "$ref": "#/$defs/reporting" },
+    { "$ref": "#/$defs/resources" },
+    { "$ref": "#/$defs/retired" }
+  ]
+}

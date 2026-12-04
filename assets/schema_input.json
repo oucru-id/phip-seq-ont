@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/oucru-id/phip-seq-ont/main/assets/schema_input.json",
+  "title": "oucru-id/phip-seq-ont sample table",
+  "description": "One row per sequencing library",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "sample_ID": {
+        "type": "string",
+        "pattern": "^\\S+$",
+        "errorMessage": "sample_ID is required and may not contain spaces",
+        "meta": ["id"]
+      },
+      "control_status": {
+        "type": "string",
+        "enum": ["empirical", "beads_only", "library"],
+        "errorMessage": "control_status must be one of: empirical, beads_only, library",
+        "meta": ["control"]
+      },
+      "fastq_filepath": {
+        "type": "string",
+        "format": "file-path",
+        "pattern": "^\\S+\\.f(ast)?q(\\.gz)?$",
+        "errorMessage": "fastq_filepath must point to a .fastq, .fq, .fastq.gz or .fq.gz file"
+      },
+      "technical_replicate_id": {
+        "type": ["string", "integer"],
+        "errorMessage": "technical_replicate_id must be a string or an integer"
+      }
+    },
+    "required": ["sample_ID", "control_status", "fastq_filepath"]
+  }
+}

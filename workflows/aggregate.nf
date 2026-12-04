@@ -29,7 +29,6 @@ process aggregate_organisms {
 }
 
 process join_organisms {
-    publishDir "$params.results/aggregated_data/", mode: 'copy', overwrite: true
     input: path "input/"
     output: path "*.csv.gz"
     when: params.summarize_by_organism

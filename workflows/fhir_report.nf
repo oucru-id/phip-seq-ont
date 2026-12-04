@@ -3,7 +3,6 @@
 nextflow.enable.dsl=2
 
 process CREATE_FHIR {
-    publishDir "${params.results}/fhir", mode: 'copy'
 
     input:
     path(zscore_data)
@@ -37,7 +36,7 @@ process CREATE_FHIR {
         --virus-score-min ${params.fhir_min_virus_score} \\
         --zscore-threshold ${params.zscore_threshold} \\
         --observations ${params.fhir_observations} \\
-        --pipeline-version '${workflow.manifest.version ?: params.version}' \\
+        --pipeline-version '${workflow.manifest.version}' \\
         --output-dir fhir \\
         ${args.join(' ')}
 

@@ -3,7 +3,6 @@
 nextflow.enable.dsl=2
 
 process GENERATE_JSMOL_HTML {
-    publishDir "${params.results}/interactive_viz", mode: 'copy'
     
     input:
     path zscore_file
@@ -186,7 +185,6 @@ except Exception as e:
 }
 
 process CREATE_STREAMLIT_APP {
-    publishDir "${params.results}/streamlit_app", mode: 'copy'
     
     input:
     path html_files

@@ -3,7 +3,6 @@
 nextflow.enable.dsl=2
 
 process merge_virus_scores {
-    publishDir "$params.results/visualization", mode: 'copy', overwrite: true
     
     input:
         path score_files
@@ -55,7 +54,6 @@ EOF
 }
 
 process generate_virus_score_heatmap {
-    publishDir "$params.results/visualization", mode: 'copy', overwrite: true
     
     input:
         path merged_scores
@@ -102,7 +100,6 @@ EOF
 }
 
 process generate_zscore_heatmap {
-    publishDir "$params.results/visualization", mode: 'copy', overwrite: true
     
     input:
         path zscore_file

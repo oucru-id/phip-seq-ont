@@ -1,0 +1,99 @@
+/*
+Main analysis flow.
+
+Stages are wired by name, not by position: the previous version passed
+DSOUT.out[1] into six downstream stages, which meant setting
+--output_wide_csv false silently disabled hit calling, virus scoring, FHIR,
+IEDB annotation, visualisation and the dashboard with no message at all.
+
+Every optional stage is gated by its own flag, and each flag is actually read.
+*/
+
+include { ALIGN      } from './alignment.nf'
+include { STATS      } from './statistics.nf'
+include { DSOUT      } from './output.nf'
+include { FDR        } from './fdr.nf'
+include { VIRUSSCORE } from './virusscore.nf'
+include { IEDB       } from './iedb_annotation.nf'
+include { FHIR       } from './fhir_report.nf'
+include { VISUALIZE  } from './visualization.nf'
+include { STREAMLIT  } from './streamlit.nf'
+include { AGG        } from './aggregate.nf'
+
+include { asFlag; oligoMetadata } from '../subworkflows/local/utils_params.nf'
+
+workflow PHIPSEQ {
+
+    main:
+
+    // Counts -> normalised layers -> exported tables.
+    ALIGN()
+    STATS(ALIGN.out)
+    DSOUT(STATS.out)
+
+    ch_wide   = DSOUT.out.wide
+    ch_zscore = ch_wide.flatten().filter { path -> path.name.contains('zscore') }
+
+    // Hit calling. Downstream stages read its output rather than the raw wide
+    // tables, so the significance rule lives in exactly one place.
+    ch_hits = Channel.empty()
+    if (asFlag(params.run_zscore_fdr_analysis)) {
+        FDR(ch_wide)
+        ch_hits = FDR.out
+    }
+
+    // Virus scores, collected across samples. When the stage is off, an empty
+    // list is passed on so that FHIR still runs, just without those
+    // observations, rather than being skipped without explanation.
+    ch_virus_scores = Channel.value([])
+    if (asFlag(params.run_virus_score_analysis)) {
+        VIRUSSCORE(ch_hits, oligoMetadata(params))
+        ch_virus_scores = VIRUSSCORE.out
+    }
+
+    if (asFlag(params.run_iedb_annotation)) {
+        IEDB(ch_zscore, file(params.peptide_table, checkIfExists: true))
+    }
+
+    if (asFlag(params.output_fhir_report)) {
+        FHIR(
+            ch_wide,
+            file(params.peptide_table, checkIfExists: true),
+            ch_virus_scores
+        )
+    }
+
+    if (asFlag(params.run_visualization)) {
+        VISUALIZE(
+            ch_virus_scores,
+            ch_zscore,
+            file(params.sample_table, checkIfExists: true),
+            file(params.peptide_table, checkIfExists: true)
+        )
+    }
+
+    if (asFlag(params.run_streamlit)) {
+        STREAMLIT(
+            ch_zscore,
+            file(params.peptide_table, checkIfExists: true),
+            file(params.pdb_dir, checkIfExists: true)
+        )
+
+        if (asFlag(params.deploy_streamlit)) {
+            STREAMLIT.out.streamlit_app.view { app ->
+                """
+                Streamlit dashboard written to ${params.outdir}/streamlit_app/
+
+                    cd ${params.outdir}/streamlit_app/
+                    ./deploy_streamlit.sh
+                """.stripIndent()
+            }
+        }
+    }
+
+    // Organism-level summaries. This stage existed in the repository but was
+    // never called by the entry workflow.
+    if (asFlag(params.summarize_by_organism)) {
+        AGG(DSOUT.out.binary, DSOUT.out.wide, DSOUT.out.tall)
+    }
+}

@@ -129,7 +129,7 @@ workflow ALIGN {
                     "peptide_ref",
                     row.sample_id,
                     file(
-                        row.fastq_filepath.startsWith('/') ? row.fastq_filepath : "$params.reads_prefix/$row.fastq_filepath",
+                        row.fastq_filepath.startsWith('/') ? row.fastq_filepath : "${params.reads_dir ?: workflow.launchDir}/${row.fastq_filepath}",
                         checkIfExists: true
                     )
                 )

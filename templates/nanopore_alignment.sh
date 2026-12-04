@@ -12,7 +12,7 @@ FASTQ=!{respective_replicate_path}
 INDEX=!{index}/peptide
 ALIGN_OUT_FN=!{sample_id}.sam
 CPUS=!{task.cpus}
-OP_ARGS="!{params.bowtie_optional_args}"
+OP_ARGS="!{params.bowtie2_args}"
 
 $STREAM_FILE_CMD $FASTQ | bowtie2 \
   --threads $CPUS \

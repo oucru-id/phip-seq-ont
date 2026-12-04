@@ -27,7 +27,6 @@ process EXTRACT_SAMPLE_NAMES {
 
 process IEDB_ANNOTATION {
 
-    publishDir "${params.results}/iedb_annotation", mode: 'copy'
     cpus params.max_workers
     memory '9 GB'
     
@@ -402,7 +401,7 @@ workflow IEDB {
     peptide_table
 
     main:
-    iedb_db = file(params.iedb_database)
+    iedb_db = file(params.iedb_tsv)
     
     consensus_zscore = zscore_files
         .flatten()
@@ -415,7 +414,7 @@ workflow IEDB {
         .map { it.trim() }
         .filter { it != '' }
     
-    split_hits_files = Channel.fromPath("${params.results}/virusscore/split_hits/hits/*.csv.gz")
+    split_hits_files = Channel.fromPath("${params.outdir}/virusscore/split_hits/hits/*.csv.gz")
         .toSortedList { a, b -> 
             def aNum = a.baseName.replaceAll(/\.csv/, '') as Integer
             def bNum = b.baseName.replaceAll(/\.csv/, '') as Integer
