@@ -160,6 +160,20 @@
           "description": "Minimum z-score for a peptide to count as enriched.",
           "fa_icon": "fas fa-filter"
         },
+        "hit_rule": {
+          "type": "string",
+          "default": "fdr_and_zscore",
+          "enum": ["fdr", "zscore", "fdr_and_zscore"],
+          "description": "How a peptide is called as a hit.",
+          "help_text": "'fdr' is BH-adjusted p at most fdr_alpha; 'zscore' is z at least zscore_threshold; 'fdr_and_zscore' requires both. The z-scores come from an empirical binned model, so the p-values derived from them are approximate, and requiring a minimum z as well stops a small shift from being called only because it clears the multiplicity correction."
+        },
+        "fdr_alpha": {
+          "type": "number",
+          "default": 0.05,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "Benjamini-Hochberg false discovery rate for hit calling."
+        },
         "zscore_min_peptides_per_bin": {
           "type": "integer",
           "default": 300,

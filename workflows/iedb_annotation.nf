@@ -1,30 +1,5 @@
 nextflow.enable.dsl = 2
 
-process EXTRACT_SAMPLE_NAMES {
-    input:
-    path(zscore_file)
-    
-    output:
-    stdout emit: sample_names
-    
-    script:
-    """
-    #!/usr/bin/env python3
-    import pandas as pd
-    import gzip
-    
-    zscore_file = "${zscore_file}"
-    
-    if zscore_file.endswith('.gz'):
-        df = pd.read_csv(gzip.open(zscore_file), index_col=0, nrows=1)
-    else:
-        df = pd.read_csv(zscore_file, index_col=0, nrows=1)
-    
-    for col in df.columns:
-        print(col)
-    """
-}
-
 process IEDB_ANNOTATION {
 
     cpus params.max_workers
@@ -397,38 +372,25 @@ process IEDB_ANNOTATION {
 
 workflow IEDB {
     take:
-    zscore_files
+    zscore_files     // the wide z-score matrix, columns named after samples
+    hits_per_sample  // [meta, hits file], one per sample, named after it
     peptide_table
 
     main:
-    iedb_db = file(params.iedb_tsv)
-    
-    consensus_zscore = zscore_files
-        .flatten()
-        .first()
-        .map { file(it) }  
-    
-    EXTRACT_SAMPLE_NAMES(consensus_zscore)
-    sample_names = EXTRACT_SAMPLE_NAMES.out.sample_names
-        .splitText()
-        .map { it.trim() }
-        .filter { it != '' }
-    
-    split_hits_files = Channel.fromPath("${params.outdir}/virusscore/split_hits/hits/*.csv.gz")
-        .toSortedList { a, b -> 
-            def aNum = a.baseName.replaceAll(/\.csv/, '') as Integer
-            def bNum = b.baseName.replaceAll(/\.csv/, '') as Integer
-            return aNum <=> bNum 
+    iedb_db = file(params.iedb_tsv, checkIfExists: true)
+
+    // Each per-sample hit file carries its sample in meta, so a sample and
+    // its hits travel together. The previous wiring read the hit files back
+    // from the published output directory, sorted them by parsing file names
+    // as integers, and paired them with sample names in the order they
+    // happened to arrive -- three assumptions, none of them checked, and the
+    // integer parse failed outright once samples were named.
+    sample_input = hits_per_sample
+        .combine(zscore_files.first())
+        .map { meta, hits_file, zscore_file ->
+            tuple(zscore_file, peptide_table, iedb_db, hits_file, meta.id)
         }
-        .flatten()
-    
-    sample_input = sample_names
-        .merge(split_hits_files)
-        .combine(consensus_zscore)
-        .map { sample_name, hits_file, zscore_file ->
-            tuple(zscore_file, peptide_table, iedb_db, hits_file, sample_name)
-        }
-    
+
     IEDB_ANNOTATION(sample_input)
 
     emit:

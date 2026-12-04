@@ -75,6 +75,12 @@ def checkParamValues(params) {
     if (!(params.fastq_stream_func in ['zcat', 'cat'])) {
         problems << "  --fastq_stream_func must be 'zcat' (gzipped FASTQ) or 'cat' (plain FASTQ), got '${params.fastq_stream_func}'"
     }
+    if (!(params.hit_rule in ['fdr', 'zscore', 'fdr_and_zscore'])) {
+        problems << "  --hit_rule must be 'fdr', 'zscore' or 'fdr_and_zscore', got '${params.hit_rule}'"
+    }
+    if (params.fdr_alpha == null || (params.fdr_alpha as BigDecimal) <= 0 || (params.fdr_alpha as BigDecimal) > 1) {
+        problems << "  --fdr_alpha must be greater than 0 and at most 1, got '${params.fdr_alpha}'"
+    }
     if (!(params.fhir_observations in ['hits', 'all'])) {
         problems << "  --fhir_observations must be 'hits' or 'all', got '${params.fhir_observations}'"
     }

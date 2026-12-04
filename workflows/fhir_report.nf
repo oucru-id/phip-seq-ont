@@ -8,6 +8,7 @@ process CREATE_FHIR {
     path(zscore_data)
     path(peptide_table)
     path(virus_score_files)
+    path(hits_matrix)
     path(organization_metadata)
     path(practitioner_metadata)
     path(patient_metadata)
@@ -22,6 +23,10 @@ process CREATE_FHIR {
     // that is not provided is staged as its own NO_FILE placeholder and left
     // out, so the bundle omits those elements rather than inventing them.
     def args = []
+    // The hits matrix comes from CALL_HITS, so FHIR applies the same rule as
+    // every other stage. Without it the script falls back to the z-score
+    // threshold alone.
+    if (!hits_matrix.name.startsWith('NO_FILE')) args << "--hits ${hits_matrix}"
     if (!organization_metadata.name.startsWith('NO_FILE')) args << "--organization-metadata ${organization_metadata}"
     if (!practitioner_metadata.name.startsWith('NO_FILE')) args << "--practitioner-metadata ${practitioner_metadata}"
     if (!patient_metadata.name.startsWith('NO_FILE'))      args << "--patient-metadata ${patient_metadata}"
@@ -59,6 +64,7 @@ workflow FHIR {
         dump_wide_csv
         peptide_table
         virus_score_files
+        hits_matrix
 
     main:
         // Nextflow refuses to stage two inputs with the same filename in one
@@ -74,6 +80,7 @@ workflow FHIR {
                 .filter { path -> path.name.contains('zscore') },
             peptide_table,
             virus_score_files,
+            hits_matrix,
             params.fhir_organization_metadata ? file(params.fhir_organization_metadata, checkIfExists: true) : no_org,
             params.fhir_practitioner_metadata ? file(params.fhir_practitioner_metadata, checkIfExists: true) : no_prac,
             params.fhir_patient_metadata      ? file(params.fhir_patient_metadata,      checkIfExists: true) : no_patient,
