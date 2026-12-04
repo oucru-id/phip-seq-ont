@@ -9,7 +9,6 @@ IEDB annotation, visualisation and the dashboard with no message at all.
 Every optional stage is gated by its own flag, and each flag is actually read.
 */
 
-include { ALIGN      } from './alignment.nf'
 include { STATS      } from './statistics.nf'
 include { DSOUT      } from './output.nf'
 include { FDR        } from './fdr.nf'
@@ -20,15 +19,31 @@ include { VISUALIZE  } from './visualization.nf'
 include { STREAMLIT  } from './streamlit.nf'
 include { AGG        } from './aggregate.nf'
 
+include { INPUT_CHECK       } from '../subworkflows/local/input_check.nf'
+include { PREPARE_REFERENCE } from '../subworkflows/local/prepare_reference.nf'
+include { ALIGN_COUNT       } from '../subworkflows/local/align_count.nf'
+include { MAKE_DATASET      } from '../subworkflows/local/make_dataset.nf'
+
 include { asFlag; oligoMetadata } from '../subworkflows/local/utils_params.nf'
 
 workflow PHIPSEQ {
 
     main:
 
-    // Counts -> normalised layers -> exported tables.
-    ALIGN()
-    STATS(ALIGN.out)
+    // Reads -> counts -> dataset -> normalised layers -> exported tables.
+    INPUT_CHECK(file(params.sample_table, checkIfExists: true))
+    PREPARE_REFERENCE(file(params.peptide_table, checkIfExists: true))
+
+    ALIGN_COUNT(INPUT_CHECK.out.reads, PREPARE_REFERENCE.out.index)
+
+    MAKE_DATASET(
+        ALIGN_COUNT.out.counts,
+        ALIGN_COUNT.out.stats,
+        INPUT_CHECK.out.sample_table,
+        PREPARE_REFERENCE.out.peptide_table
+    )
+
+    STATS(MAKE_DATASET.out.dataset)
     DSOUT(STATS.out)
 
     ch_wide   = DSOUT.out.wide
