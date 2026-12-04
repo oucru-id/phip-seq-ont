@@ -106,3 +106,38 @@ doing it once and early:
 `sample_hit_counts` is indexed by sample rather than by peptide, so the
 mapping is applied to its index as well. Its values are identical either way
 (18, 24 and 541 hits for the first three samples in both runs).
+
+## Result for unified hit calling and the k-mer virus score
+
+With `--hit_rule fdr`, which reproduces the previous FDR-only behaviour, all
+twelve wide tables are unchanged, including `significant_hits` and the
+adjusted p-values. The previous step used `padj < 0.05` and the new one uses
+the standard Benjamini-Hochberg `padj <= 0.05`; no cell in this data falls
+exactly on the boundary.
+
+Virus scores are byte-identical for five of six samples. `neg2` differs
+because SARS and batSL each have two hits and share one hit peptide; the old
+code ordered tied viruses with an unstable sort, the new code by name. The
+same case appears among the 68 historical hit files, where 67 of 68 outputs
+are identical.
+
+### The default hit rule changes results, deliberately
+
+The default is now `fdr_and_zscore`. On this data it calls exactly the same
+peptides as `z >= 3.5` alone: every peptide with z at least 3.5 also passes
+the FDR cut, so the z-score threshold is the binding constraint.
+
+| Sample | FDR only | z >= 3.5 | FDR and z >= 3.5 |
+|---|---|---|---|
+| neg1 | 18 | 18 | 18 |
+| neg2 | 24 | 24 | 24 |
+| 80_1 | 541 | 474 | 474 |
+| 80_2 | 646 | 625 | 625 |
+| 45_1 | 709 | 297 | 297 |
+| 45_2 | 661 | 307 | 307 |
+
+The previous pipeline used both columns at once: virus scores came from the
+FDR-only hits, while the FHIR report flagged z > 3.5. For 45_1 those two hit
+sets differ by more than 400 peptides, so the two reports were describing
+different things. Pass `--hit_rule fdr` to reproduce the previous virus
+scores exactly.
