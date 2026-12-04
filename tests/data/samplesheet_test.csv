@@ -1,0 +1,7 @@
+sample_ID,control_status,technical_replicate_id,subject,fastq_filepath
+neg1,beads_only,1,NA,tests/data/fastq/neg1.fastq.gz
+neg2,beads_only,2,NA,tests/data/fastq/neg2.fastq.gz
+subj1_rep1,empirical,1,subj1,tests/data/fastq/subj1_rep1.fastq.gz
+subj1_rep2,empirical,2,subj1,tests/data/fastq/subj1_rep2.fastq.gz
+subj2_rep1,empirical,1,subj2,tests/data/fastq/subj2_rep1.fastq.gz
+subj2_rep2,empirical,2,subj2,tests/data/fastq/subj2_rep2.fastq.gz

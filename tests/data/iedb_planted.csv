@@ -1,0 +1,16 @@
+peptide_id,epitope,organism
+6094,FTRGVYYPDKV,SARSCoV2_WuhanHu1_spike
+2031,CLQTVNFVR,batSL_CoVZC45_hypothetical_protein3
+4,LWFKPPFLSDFI,OC43_12689_spike
+901,FDVVFGHGAG,NL63_91156_replicase_polyprotein_1a
+70,CRCILGQEW,HKU1_SI17244_replicase_polyprotein_1ab
+446,SNILEAFTK,229E_0349_replicase_polyprotein_1ab
+8910,IFSNSNYVLQ,NL63_01231_replicase_polyprotein_1a
+430,AAPTGVTLTL,NL63_91156_membrane
+79,NCDFDIVVA,HKU1_SI17244_replicase_polyprotein_1ab
+3255,VKLTPLCVTLDC,HIV1_BG505_envelope
+3271,LILTRDGGSNKN,HIV1_BG505_envelope
+911,LVVKHITNITGV,NL63_91156_replicase_polyprotein_1a
+432,VGRSVNETS,NL63_91156_membrane
+3267,LRPYFKNNTIIK,HIV1_BG505_envelope
+3321,VLAILSGTTT,MERS_KFMC4_replicase_polyprotein_1ab
