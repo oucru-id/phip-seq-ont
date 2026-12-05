@@ -376,6 +376,20 @@
           "default": true,
           "description": "Build heatmaps. Requires run_virus_score_analysis."
         },
+        "viz_virus_score_zmax": {
+          "type": ["number", "null"],
+          "description": "Top of the virus score colour scale. Default is the data maximum."
+        },
+        "viz_zscore_zmax": {
+          "type": ["number", "null"],
+          "description": "Cap on the z-score colour scale; hover still shows the true value.",
+          "help_text": "Worth setting on shallow data, where a few reads can give z in the hundreds and flatten everything else."
+        },
+        "viz_caption": {
+          "type": "string",
+          "default": "",
+          "description": "Optional text shown under the z-score heatmap."
+        },
         "run_streamlit": {
           "type": ["boolean", "string"],
           "default": true,

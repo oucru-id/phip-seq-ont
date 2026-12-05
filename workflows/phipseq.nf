@@ -11,7 +11,7 @@ Every optional stage is gated by its own flag, and each flag is actually read.
 
 include { IEDB      } from '../subworkflows/local/iedb.nf'
 include { FHIR      } from './fhir_report.nf'
-include { VISUALIZE } from './visualization.nf'
+include { VISUALIZE } from '../subworkflows/local/visualize.nf'
 include { STREAMLIT } from './streamlit.nf'
 include { AGG       } from './aggregate.nf'
 
@@ -94,7 +94,7 @@ workflow PHIPSEQ {
         VISUALIZE(
             ch_virus_scores,
             ch_zscore,
-            file(params.sample_table, checkIfExists: true),
+            INPUT_CHECK.out.id_map,
             file(params.peptide_table, checkIfExists: true)
         )
     }
