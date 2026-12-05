@@ -141,3 +141,38 @@ FDR-only hits, while the FHIR report flagged z > 3.5. For 45_1 those two hit
 sets differ by more than 400 peptides, so the two reports were describing
 different things. Pass `--hit_rule fdr` to reproduce the previous virus
 scores exactly.
+
+## Default rule changed to `zscore`, and replicate concordance added
+
+The default `hit_rule` is now `zscore`. On the example data its
+`significant_hits` is byte-identical to the previous default,
+`fdr_and_zscore`, because every peptide with z at least 3.5 also passes the FDR
+cut.
+
+`--require_replicate_concordance true --sample_grouping_col participant_ID`
+keeps a hit only where both replicates of a subject call it:
+
+| Sample | zscore | concordant |
+|---|---|---|
+| neg1 | 18 | 18 |
+| neg2 | 24 | 24 |
+| 80_1 | 474 | 74 |
+| 80_2 | 625 | 74 |
+| 45_1 | 297 | 33 |
+| 45_2 | 307 | 33 |
+
+### Do not read these numbers as a property of the method
+
+Every sample in the example data has exactly 3,000 reads: 0.30 mapped reads
+per peptide across a 10,047-peptide library. Real PhIP-Seq runs at roughly 10
+to 100 reads per peptide. At this depth most peptides have zero counts and a
+"hit" is often a peptide that caught a few reads by chance, so two replicates
+rarely agree, and the 85 percent drop above says more about the subsampled
+test files than about concordance.
+
+The same caveat applies to the calibration check that motivated the default:
+in the beads-only controls the fraction of z at least 3.5 was 8 to 10 times
+what a normal null predicts. That excess is real in principle, since the model
+is fitted on two controls, but it is inflated by this extreme shallowness.
+Both the hit rule and concordance should be evaluated on real nanopore data
+before either default is fixed.
