@@ -72,6 +72,62 @@ def checkRequiredParams(params) {
     return problems
 }
 
+/*
+Numbers given on the command line arrive as strings, in the same way booleans
+do, so the schema accepts the string form and the ranges are checked here
+instead. A value that is not a number at all is caught here rather than
+surfacing later as a confusing failure inside a script.
+*/
+def asNumber(name, value) {
+    if (value == null) return null
+    if (value instanceof Number) return value as BigDecimal
+    try {
+        return (value.toString().trim() as BigDecimal)
+    }
+    catch (NumberFormatException ignored) {
+        error "--${name} must be a number, got '${value}'"
+    }
+}
+
+def checkNumericParams(params) {
+    def problems = []
+    def positive = [
+        zscore_threshold           : params.zscore_threshold,
+        virus_score_epitope_len    : params.virus_score_epitope_len,
+        zscore_min_peptides_per_bin: params.zscore_min_peptides_per_bin,
+        streamlit_port             : params.streamlit_port,
+        max_cpus                   : params.max_cpus
+    ]
+    positive.each { name, value ->
+        def number = asNumber(name, value)
+        if (number == null || number <= 0) {
+            problems << "  --${name} must be greater than 0, got '${value}'"
+        }
+    }
+
+    def fractions = [
+        fdr_alpha                 : params.fdr_alpha,
+        edgeR_threshold           : params.edgeR_threshold,
+        beer_probability_threshold: params.beer_probability_threshold,
+        zscore_lower_quantile     : params.zscore_lower_quantile,
+        zscore_upper_quantile     : params.zscore_upper_quantile
+    ]
+    fractions.each { name, value ->
+        def number = asNumber(name, value)
+        if (number == null || number <= 0 || number > 1) {
+            problems << "  --${name} must be greater than 0 and at most 1, got '${value}'"
+        }
+    }
+
+    if (asNumber('zscore_lower_quantile', params.zscore_lower_quantile) >= asNumber('zscore_upper_quantile', params.zscore_upper_quantile)) {
+        problems << "  --zscore_lower_quantile (${params.zscore_lower_quantile}) must be below --zscore_upper_quantile (${params.zscore_upper_quantile})"
+    }
+    if (asNumber('streamlit_port', params.streamlit_port) > 65535) {
+        problems << "  --streamlit_port must be below 65536, got '${params.streamlit_port}'"
+    }
+    return problems
+}
+
 def checkParamValues(params) {
     def problems = []
     if (!(params.fastq_stream_func in ['zcat', 'cat'])) {
@@ -83,17 +139,11 @@ def checkParamValues(params) {
     if (!(params.hit_rule in ['fdr', 'zscore', 'fdr_and_zscore'])) {
         problems << "  --hit_rule must be 'fdr', 'zscore' or 'fdr_and_zscore', got '${params.hit_rule}'"
     }
-    if (params.fdr_alpha == null || (params.fdr_alpha as BigDecimal) <= 0 || (params.fdr_alpha as BigDecimal) > 1) {
-        problems << "  --fdr_alpha must be greater than 0 and at most 1, got '${params.fdr_alpha}'"
-    }
     if (!(params.fhir_observations in ['hits', 'all'])) {
         problems << "  --fhir_observations must be 'hits' or 'all', got '${params.fhir_observations}'"
     }
     if (!(params.publish_dir_mode in ['copy', 'copyNoFollow', 'link', 'rellink', 'symlink', 'move'])) {
         problems << "  --publish_dir_mode '${params.publish_dir_mode}' is not a valid Nextflow publish mode"
-    }
-    if (params.zscore_threshold == null || (params.zscore_threshold as BigDecimal) <= 0) {
-        problems << "  --zscore_threshold must be greater than 0"
     }
     if ((params.epitope_length_min as Integer) > (params.epitope_length_max as Integer)) {
         problems << "  --epitope_length_min (${params.epitope_length_min}) cannot exceed --epitope_length_max (${params.epitope_length_max})"
@@ -139,7 +189,7 @@ def checkWideCsvConsumers(params) {
 }
 
 def validateTypedParams(params) {
-    def problems = checkRetiredParams(params) + checkRequiredParams(params) + checkParamValues(params) + checkWideCsvConsumers(params)
+    def problems = checkRetiredParams(params) + checkRequiredParams(params) + checkParamValues(params) + checkNumericParams(params) + checkWideCsvConsumers(params)
     if (problems) {
         error "Invalid pipeline configuration:\n\n" + problems.join('\n') + "\n"
     }

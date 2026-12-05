@@ -9,7 +9,11 @@
       "title": "Input and output",
       "type": "object",
       "description": "Sample table, reference tables and where results go.",
-      "required": ["sample_table", "peptide_table", "outdir"],
+      "required": [
+        "sample_table",
+        "peptide_table",
+        "outdir"
+      ],
       "properties": {
         "sample_table": {
           "type": "string",
@@ -58,7 +62,10 @@
         "fastq_stream_func": {
           "type": "string",
           "default": "zcat",
-          "enum": ["zcat", "cat"],
+          "enum": [
+            "zcat",
+            "cat"
+          ],
           "description": "Use zcat for gzipped FASTQ, cat for plain FASTQ.",
           "fa_icon": "fas fa-file-archive"
         },
@@ -72,7 +79,14 @@
         "publish_dir_mode": {
           "type": "string",
           "default": "copy",
-          "enum": ["copy", "copyNoFollow", "link", "rellink", "symlink", "move"],
+          "enum": [
+            "copy",
+            "copyNoFollow",
+            "link",
+            "rellink",
+            "symlink",
+            "move"
+          ],
           "description": "How results are published from the work directory.",
           "hidden": true
         },
@@ -83,18 +97,27 @@
           "hidden": true
         },
         "output_wide_csv": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Export wide-format CSV tables. Required by every downstream stage.",
           "fa_icon": "fas fa-table"
         },
         "output_tall_csv": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "description": "Export tall-format CSV tables.",
           "fa_icon": "fas fa-table"
         },
         "output_pickle_xarray": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "description": "Export the xarray dataset as a binary pickle.",
           "fa_icon": "fas fa-archive"
         }
@@ -113,7 +136,10 @@
           "fa_icon": "fas fa-align-left"
         },
         "replicate_sequence_counts": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Pool counts across peptides whose oligo inserts are identical.",
           "fa_icon": "fas fa-clone"
@@ -125,7 +151,10 @@
           "help_text": "Deliberately not a MAPQ filter. bowtie2 defines MAPQ as the uniqueness of the best alignment against the next best, and about half of this library shares identical oligo inserts, so those reads have low MAPQ by construction."
         },
         "min_reference_length": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 0,
           "minimum": 0,
           "description": "Leave peptides with a shorter insert out of the alignment reference.",
@@ -139,22 +168,34 @@
       "description": "Enrichment layers and the significance rule.",
       "properties": {
         "run_cpm_enr_workflow": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Compute counts-per-million fold enrichment."
         },
         "run_zscore_fit_predict": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Fit the beads-only model and compute z-scores."
         },
         "run_zscore_fdr_analysis": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Call hits from z-scores with Benjamini-Hochberg correction."
         },
         "zscore_threshold": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 3.5,
           "minimum": 0,
           "description": "Minimum z-score for a peptide to count as enriched.",
@@ -163,62 +204,93 @@
         "hit_rule": {
           "type": "string",
           "default": "zscore",
-          "enum": ["fdr", "zscore", "fdr_and_zscore"],
+          "enum": [
+            "fdr",
+            "zscore",
+            "fdr_and_zscore"
+          ],
           "description": "How a peptide is called as a hit.",
           "help_text": "'zscore' is z at least zscore_threshold; 'fdr' is BH-adjusted p at most fdr_alpha; 'fdr_and_zscore' requires both. Because p is computed as 1 - Phi(z), both criteria threshold the same statistic, so 'fdr_and_zscore' is simply the stricter of two cutoffs. The default is 'zscore' because the z-scores are fitted on few control samples and their tails are much heavier than normal, which makes the derived p-values anti-conservative."
         },
         "require_replicate_concordance": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": false,
           "description": "Keep a hit only where every replicate in its group calls it.",
           "help_text": "Upstream phip-flow's multiplicity control. Requires sample_grouping_col to name the sample-table column that identifies replicates."
         },
         "fdr_alpha": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 0.05,
           "exclusiveMinimum": 0,
           "maximum": 1,
           "description": "Benjamini-Hochberg false discovery rate for hit calling."
         },
         "zscore_min_peptides_per_bin": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 300,
           "minimum": 1,
           "description": "Smallest bin the beads-only model will form.",
           "help_text": "Peptides are binned by their abundance in the beads-only controls and each sample is compared against its bin. With fewer peptides than this, every peptide shares one bin."
         },
         "zscore_lower_quantile": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 0.05,
           "minimum": 0,
           "maximum": 1,
           "description": "Lower quantile limit of the beads-only fit."
         },
         "zscore_upper_quantile": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 0.95,
           "minimum": 0,
           "maximum": 1,
           "description": "Upper quantile limit of the beads-only fit."
         },
         "edgeR_threshold": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 0.05,
           "description": "BH-adjusted p-value cutoff for edgeR hits."
         },
         "run_edgeR": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "description": "Run edgeR differential enrichment."
         },
         "beer_probability_threshold": {
-          "type": "number",
+          "type": [
+            "number",
+            "string"
+          ],
           "default": 0.5,
           "exclusiveMinimum": 0,
           "exclusiveMaximum": 1,
           "description": "Posterior probability above which BEER calls a peptide enriched."
         },
         "run_BEER": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "description": "Run BEER. Requires run_edgeR, whose PhIPData object it consumes."
         }
       }
@@ -229,7 +301,10 @@
       "description": "Per-organism exposure scores built from called hits.",
       "properties": {
         "run_virus_score_analysis": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Compute virus scores. Requires run_zscore_fdr_analysis."
         },
@@ -239,7 +314,10 @@
           "description": "Peptide-table column to group peptides by."
         },
         "virus_score_epitope_len": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 7,
           "minimum": 1,
           "description": "Shared amino-acid run length at which two hit peptides count as the same epitope."
@@ -252,19 +330,28 @@
       "description": "Matching enriched peptides against known epitopes.",
       "properties": {
         "run_iedb_annotation": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Annotate enriched peptides against the IEDB export."
         },
         "epitope_length_min": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 8,
           "minimum": 1,
           "description": "Shortest IEDB epitope to consider.",
           "help_text": "Values below about 8 match almost everything by chance, which makes the novel-peptide output meaningless."
         },
         "epitope_length_max": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 35,
           "description": "Longest IEDB epitope to consider."
         }
@@ -276,7 +363,10 @@
       "description": "Optional per-organism summary tables.",
       "properties": {
         "summarize_by_organism": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "description": "Summarise hits by organism. Requires public_epitopes_csv."
         },
         "peptide_org_col": {
@@ -290,7 +380,10 @@
           "description": "Peptide-table column holding the amino-acid sequence."
         },
         "max_overlap": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 7,
           "description": "Maximum allowed overlap between reported peptides."
         },
@@ -317,19 +410,28 @@
       "description": "Base FHIR R4 by default. Identity and contact details are supplied at run time and never stored in this repository.",
       "properties": {
         "output_fhir_report": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Build a FHIR Bundle per sample."
         },
         "fhir_observations": {
           "type": "string",
           "default": "hits",
-          "enum": ["hits", "all"],
+          "enum": [
+            "hits",
+            "all"
+          ],
           "description": "Emit Observations for significant peptides only, or for every peptide.",
           "help_text": "'all' produces roughly one Observation per peptide per sample, which was about 226 MB for six samples of the VIR3 library."
         },
         "fhir_min_virus_score": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 1,
           "description": "Minimum virus score reported as an Observation."
         },
@@ -372,16 +474,27 @@
       "type": "object",
       "properties": {
         "run_visualization": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Build heatmaps. Requires run_virus_score_analysis."
         },
         "viz_virus_score_zmax": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
           "description": "Top of the virus score colour scale. Default is the data maximum."
         },
         "viz_zscore_zmax": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
           "description": "Cap on the z-score colour scale; hover still shows the true value.",
           "help_text": "Worth setting on shallow data, where a few reads can give z in the hundreds and flatten everything else."
         },
@@ -391,17 +504,26 @@
           "description": "Optional text shown under the z-score heatmap."
         },
         "run_streamlit": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Build the Streamlit dashboard and structure viewers. Requires pdb_dir."
         },
         "deploy_streamlit": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Print instructions for serving the generated dashboard."
         },
         "streamlit_port": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 8501,
           "description": "Port written into the dashboard launch script."
         }
@@ -413,7 +535,10 @@
       "description": "Upper bounds applied to every task request.",
       "properties": {
         "max_cpus": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "string"
+          ],
           "default": 16,
           "minimum": 1,
           "description": "Maximum CPUs for any single task.",
@@ -455,7 +580,10 @@
           "hidden": true
         },
         "validate_params": {
-          "type": ["boolean", "string"],
+          "type": [
+            "boolean",
+            "string"
+          ],
           "default": true,
           "description": "Validate parameters against this schema.",
           "hidden": true
@@ -467,27 +595,85 @@
       "type": "object",
       "description": "Kept only so that an old command line fails with an explanation instead of being silently ignored.",
       "properties": {
-        "results": { "type": "string", "description": "Renamed to outdir.", "hidden": true },
-        "reads_prefix": { "type": "string", "description": "Renamed to reads_dir.", "hidden": true },
-        "bowtie_optional_args": { "type": "string", "description": "Renamed to bowtie2_args.", "hidden": true },
-        "iedb_database": { "type": "string", "description": "Renamed to iedb_tsv.", "hidden": true },
-        "version": { "type": "string", "description": "Removed: use the manifest version.", "hidden": true },
-        "neutralization_db": { "type": "string", "description": "Removed with the neutralization scoring stage.", "hidden": true },
-        "max_workers": { "type": ["integer", "string"], "description": "Removed: IEDB matching runs once per library.", "hidden": true },
-        "chunk_size": { "type": ["integer", "string"], "description": "Removed: the IEDB export is streamed in fixed chunks.", "hidden": true }
+        "results": {
+          "type": "string",
+          "description": "Renamed to outdir.",
+          "hidden": true
+        },
+        "reads_prefix": {
+          "type": "string",
+          "description": "Renamed to reads_dir.",
+          "hidden": true
+        },
+        "bowtie_optional_args": {
+          "type": "string",
+          "description": "Renamed to bowtie2_args.",
+          "hidden": true
+        },
+        "iedb_database": {
+          "type": "string",
+          "description": "Renamed to iedb_tsv.",
+          "hidden": true
+        },
+        "version": {
+          "type": "string",
+          "description": "Removed: use the manifest version.",
+          "hidden": true
+        },
+        "neutralization_db": {
+          "type": "string",
+          "description": "Removed with the neutralization scoring stage.",
+          "hidden": true
+        },
+        "max_workers": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "Removed: IEDB matching runs once per library.",
+          "hidden": true
+        },
+        "chunk_size": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "description": "Removed: the IEDB export is streamed in fixed chunks.",
+          "hidden": true
+        }
       }
     }
   },
   "allOf": [
-    { "$ref": "#/$defs/input_output" },
-    { "$ref": "#/$defs/alignment" },
-    { "$ref": "#/$defs/normalisation" },
-    { "$ref": "#/$defs/virus_score" },
-    { "$ref": "#/$defs/iedb" },
-    { "$ref": "#/$defs/aggregation" },
-    { "$ref": "#/$defs/fhir" },
-    { "$ref": "#/$defs/reporting" },
-    { "$ref": "#/$defs/resources" },
-    { "$ref": "#/$defs/retired" }
+    {
+      "$ref": "#/$defs/input_output"
+    },
+    {
+      "$ref": "#/$defs/alignment"
+    },
+    {
+      "$ref": "#/$defs/normalisation"
+    },
+    {
+      "$ref": "#/$defs/virus_score"
+    },
+    {
+      "$ref": "#/$defs/iedb"
+    },
+    {
+      "$ref": "#/$defs/aggregation"
+    },
+    {
+      "$ref": "#/$defs/fhir"
+    },
+    {
+      "$ref": "#/$defs/reporting"
+    },
+    {
+      "$ref": "#/$defs/resources"
+    },
+    {
+      "$ref": "#/$defs/retired"
+    }
   ]
 }
