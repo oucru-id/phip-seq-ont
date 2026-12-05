@@ -1,0 +1,12 @@
+
+echo "Starting PhIP-seq Streamlit Dashboard with Mol*"
+
+if ! command -v streamlit &> /dev/null; then
+    echo "Installing dependencies"
+    pip install -r requirements.txt
+fi
+
+mkdir -p .streamlit
+cp config.toml .streamlit/
+
+streamlit run streamlit_app.py --server.port=8501

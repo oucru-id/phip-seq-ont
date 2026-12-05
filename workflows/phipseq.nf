@@ -12,7 +12,7 @@ Every optional stage is gated by its own flag, and each flag is actually read.
 include { IEDB      } from '../subworkflows/local/iedb.nf'
 include { FHIR      } from './fhir_report.nf'
 include { VISUALIZE } from '../subworkflows/local/visualize.nf'
-include { STREAMLIT } from './streamlit.nf'
+include { DASHBOARD } from '../subworkflows/local/dashboard.nf'
 include { AGG       } from './aggregate.nf'
 
 include { INPUT_CHECK       } from '../subworkflows/local/input_check.nf'
@@ -55,8 +55,8 @@ workflow PHIPSEQ {
     // Per-sample hit files are named after the sample, so each one becomes a
     // [meta, file] pair directly, with no need to recover which file belongs
     // to which sample from the order they arrive in.
-    ch_hits_matrix     = Channel.value(file("${projectDir}/assets/NO_FILE_HITS", checkIfExists: true))
-    ch_hits_per_sample = Channel.empty()
+    ch_hits_matrix     = channel.value(file("${projectDir}/assets/NO_FILE_HITS", checkIfExists: true))
+    ch_hits_per_sample = channel.empty()
     if (asFlag(params.run_zscore_fdr_analysis)) {
         CALL_HITS(ch_zscore, INPUT_CHECK.out.id_map)
         ch_hits_matrix = CALL_HITS.out.matrices
@@ -71,7 +71,7 @@ workflow PHIPSEQ {
     // Virus scores, collected across samples. When the stage is off an empty
     // list is passed on, so FHIR still runs without those observations
     // rather than being skipped without explanation.
-    ch_virus_scores = Channel.value([])
+    ch_virus_scores = channel.value([])
     if (asFlag(params.run_virus_score_analysis)) {
         VIRUS_SCORE(ch_hits_per_sample, file(oligoMetadata(params), checkIfExists: true))
         ch_virus_scores = VIRUS_SCORE.out.scores.map { meta, path -> path }.collect()
@@ -100,19 +100,25 @@ workflow PHIPSEQ {
     }
 
     if (asFlag(params.run_streamlit)) {
-        STREAMLIT(
-            ch_zscore,
+        if (!asFlag(params.run_zscore_fdr_analysis)) {
+            error "--run_streamlit needs --run_zscore_fdr_analysis: the dashboard shows called hits on the structures."
+        }
+        DASHBOARD(
+            ch_hits_matrix,
+            ch_zscore.first(),
             file(params.peptide_table, checkIfExists: true),
             file(params.pdb_dir, checkIfExists: true)
         )
 
         if (asFlag(params.deploy_streamlit)) {
-            STREAMLIT.out.streamlit_app.view { app ->
+            DASHBOARD.out.deploy_script.view { _script ->
                 """
-                Streamlit dashboard written to ${params.outdir}/streamlit_app/
+                Dashboard written to ${params.outdir}/streamlit_app/
 
                     cd ${params.outdir}/streamlit_app/
-                    ./deploy_streamlit.sh
+                    ./deploy_streamlit.sh        # serves on port ${params.streamlit_port}
+
+                Set PHIPSEQ_OFFLINE=1 to stop it downloading absent structures.
                 """.stripIndent()
             }
         }

@@ -1,223 +1,4 @@
-#!/usr/bin/env nextflow
-
-nextflow.enable.dsl=2
-
-process GENERATE_JSMOL_HTML {
-    
-    input:
-    path zscore_file
-    path peptide_info
-    path pdb_dir
-    
-    output:
-    path "*.html", emit: html_files
-    path "js/", emit: js_files, optional: true
-    path "pdb_files/", emit: pdb_files
-    path "*.log", emit: logs
-    path "epitope_data.csv", emit: epitope_data
-    
-    script:
-    """
-#!/usr/bin/env python3
-
-import pandas as pd
-import numpy as np
-import os
-import json
-import shutil
-import logging
-import sys
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler('jsmol_generation.log'),
-        logging.StreamHandler(sys.stdout)
-    ]
-)
-
-try:
-    os.makedirs("js", exist_ok=True)
-    os.makedirs("pdb_files", exist_ok=True)
-    
-    logging.info("Reading zscore data from '${zscore_file}'")
-    zscore_data = pd.read_csv("${zscore_file}")
-    
-    logging.info("Reading peptide info from '${peptide_info}'")
-    peptide_info = pd.read_csv("${peptide_info}")
-    
-    if 'Unnamed: 0' in zscore_data.columns:
-        zscore_data = zscore_data.rename(columns={'Unnamed: 0': 'id'})
-    
-    peptide_info = peptide_info.dropna(subset=['pdb_id'])
-    peptide_info = peptide_info[peptide_info['pdb_id'].str.strip() != '']
-    
-    if peptide_info.empty:
-        logging.error("No valid PDB IDs found")
-        with open("no_structures.html", "w") as f:
-            f.write("<html><body><h1>No valid PDB structures found</h1></body></html>")
-        pd.DataFrame(columns=['pdb_id', 'peptide_id', 'sample', 'start', 'end', 'length', 'zscore', 'sequence']).to_csv('epitope_data.csv', index=False)
-        sys.exit(0)
-    
-    for pdb_id in peptide_info['pdb_id'].unique():
-        found = False
-        for ext in ['.pdb', '.PDB', '.cif', '.CIF']:
-            source_path = os.path.join("${pdb_dir}", f"{pdb_id}{ext}")
-            if os.path.exists(source_path):
-                target_ext = ext.lower()
-                target_path = os.path.join("pdb_files", f"{pdb_id}{target_ext}")
-                shutil.copy2(source_path, target_path)
-                logging.info(f"Copied {source_path} to {target_path}")
-                found = True
-                break
-        if not found:
-            logging.warning(f"Structure file for {pdb_id} not found in {os.path.abspath('${pdb_dir}')}")
-    
-    pdb_groups = peptide_info.groupby('pdb_id')
-    logging.info(f"Found {len(pdb_groups)} unique PDB structures")
-    
-    generated_count = 0
-    all_epitope_data = []
-    
-    for pdb_id, group in pdb_groups:
-        logging.info(f"Processing PDB: {pdb_id}")
-        
-        pdb_peptides = group['id'].unique()
-        pdb_zscores = zscore_data[zscore_data['id'].isin(pdb_peptides)]
-        zscore_columns = [col for col in zscore_data.columns if col not in ['id']]
-        
-        epitopes = []
-        for zscore_col in zscore_columns:
-            for idx, row in pdb_zscores.iterrows():
-                try:
-                    zscore_val = float(row[zscore_col])
-                    if zscore_val > ${params.zscore_threshold}:
-                        matching_peptides = group[group['id'] == row['id']]
-                        if len(matching_peptides) > 0:
-                            peptide_data = matching_peptides.iloc[0]
-                            start_pos = int(peptide_data['Prot_Start'])
-                            
-                            peptide_sequence = str(peptide_data.get('peptide', peptide_data.get('Sequence', '')))
-                            if peptide_sequence and peptide_sequence != 'nan':
-                                peptide_length = len(peptide_sequence)
-                            else:
-                                peptide_length = 35
-                            
-                            end_pos = start_pos + peptide_length - 1
-                            
-                            epitope_data = {
-                                'start': start_pos,
-                                'end': end_pos,
-                                'zscore': round(float(zscore_val), 2)
-                            }
-                            epitopes.append(epitope_data)
-                            
-                            all_epitope_data.append({
-                                'pdb_id': pdb_id,
-                                'peptide_id': row['id'],
-                                'sample': zscore_col,
-                                'start': start_pos,
-                                'end': end_pos,
-                                'length': peptide_length,
-                                'zscore': round(float(zscore_val), 2),
-                                'sequence': peptide_sequence if peptide_sequence != 'nan' else 'Unknown'
-                            })
-                            
-                            logging.info(f"Added epitope: {epitope_data}")
-                except (ValueError, TypeError) as e:
-                    logging.warning(f"Error processing zscore for {row['id']}: {e}")
-                    continue
-        
-        logging.info(f"Total epitopes found for {pdb_id}: {len(epitopes)}")
-        
-        epitopes_json = json.dumps(epitopes, indent=2)
-        
-        html_content = f\"\"\"<!DOCTYPE html>
-<html>
-<head>
-    <title>PhIP-seq Analysis - {pdb_id}</title>
-    <style>
-        body {{ font-family: Arial, sans-serif; margin: 20px; }}
-        .epitope {{ margin: 10px 0; padding: 10px; background: #f0f0f0; border-radius: 5px; }}
-    </style>
-</head>
-<body>
-    <h1>PhIP-seq Analysis - {pdb_id}</h1>
-    <p><strong>Epitopes found:</strong> {len(epitopes)}</p>
-    <p><strong>Note:</strong> For interactive 3D visualization, use the Streamlit app.</p>
-    <div id="epitopes">
-        {''.join([f'<div class=\"epitope\">Residues {ep["start"]}-{ep["end"]} (Z-score: {ep["zscore"]})</div>' for ep in epitopes])}
-    </div>
-    <script>
-        var epitopes = {epitopes_json};
-        console.log('Epitopes data:', epitopes);
-    </script>
-</body>
-</html>\"\"\"
-        
-        with open(f"{pdb_id}_interactive.html", "w") as f:
-            f.write(html_content)
-        
-        generated_count += 1
-        logging.info(f"Generated visualization for {pdb_id}")
-    
-    if generated_count == 0:
-        logging.warning("No visualization files were generated")
-        with open("no_structures.html", "w") as f:
-            f.write("<html><body><h1>No structures could be processed</h1></body></html>")
-    else:
-        logging.info(f"Successfully generated {generated_count} visualizations")
-
-    if all_epitope_data:
-        epitope_df = pd.DataFrame(all_epitope_data)
-        epitope_df.to_csv('epitope_data.csv', index=False)
-        logging.info(f"Exported {len(all_epitope_data)} epitope records for Streamlit")
-    else:
-        pd.DataFrame(columns=['pdb_id', 'peptide_id', 'sample', 'start', 'end', 'length', 'zscore', 'sequence']).to_csv('epitope_data.csv', index=False)
-
-except Exception as e:
-    logging.error(f"Error in data processing: {e}")
-    import traceback
-    traceback.print_exc()
-    sys.exit(1)
-    """
-}
-
-process CREATE_STREAMLIT_APP {
-    
-    input:
-    path html_files
-    path pdb_files  
-    path epitope_data
-    
-    output:
-    path "streamlit_app.py", emit: app
-    path "requirements.txt", emit: requirements
-    path "config.toml", emit: config
-    path "data/", emit: data_dir
-    path "deploy_streamlit.sh", emit: deploy_script
-    path "README_streamlit.md", emit: readme
-    
-    script:
-    """
-#!/usr/bin/env python3
-import os
-import shutil
-
-os.makedirs("data", exist_ok=True)
-
-html_files_list = [f for f in os.listdir('.') if f.endswith('.html')]
-for html_file in html_files_list:
-    shutil.copy2(html_file, 'data/')
-
-if os.path.exists('pdb_files'):
-    shutil.copytree('pdb_files', 'data/pdb_files', dirs_exist_ok=True)
-
-if os.path.exists('epitope_data.csv'):
-    shutil.copy2('epitope_data.csv', 'data/')
-
-app_content = r'''import streamlit as st
+import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
 import os
@@ -380,6 +161,18 @@ def fetch_pdb_content(pdb_id):
         with open(local_path_cif, 'r') as f:
             return f.read(), 'cif' # Return 'cif' for Mol* compatibility
     
+    # Falling back to RCSB tells an outside service which structures are being
+    # looked at, and makes the view depend on the network. Set
+    # PHIPSEQ_OFFLINE=1 to keep everything local; the pipeline copies the
+    # structures it used into data/pdb_files, so the fallback should rarely be
+    # needed.
+    if os.environ.get('PHIPSEQ_OFFLINE', '').strip().lower() in ('1', 'true', 'yes'):
+        st.warning(
+            f"{pdb_id} is not in data/pdb_files and PHIPSEQ_OFFLINE is set, "
+            f"so it was not downloaded."
+        )
+        return None, None
+
     try:
         url = f"https://files.rcsb.org/download/{pdb_id}.pdb"
         response = requests.get(url, timeout=10)
@@ -562,7 +355,7 @@ if not epitope_df.empty:
                 f'        var pdbFormat = "{pdb_format}";'
                 f'        var bgColorHex = "{bg_color_hex}";'
                 f'        function hexToRgb(hex) {{'
-                f'            var result = /^#?([a-f0-9]{{2}})([a-f0-9]{{2}})([a-f0-9]{{2}})\$/i.exec(hex);'
+                f'            var result = /^#?([a-f0-9]{{2}})([a-f0-9]{{2}})([a-f0-9]{{2}})$/i.exec(hex);'
                 f'            return result ? {{ r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) }} : {{r: 255, g: 255, b: 255}};'
                 f'        }}'
                 f'        function b64toBlob(b64Data, contentType="", sliceSize=512) {{'
@@ -611,90 +404,3 @@ else:
 
 st.markdown("---")
 st.markdown("*Generated by PhIP-Seq pipeline (SPHERES Lab Team) | Powered by Streamlit & MolStar | Development Phase (Prototype)*")
-'''
-
-with open('streamlit_app.py', 'w') as f:
-    f.write(app_content)
-
-with open('requirements.txt', 'w') as f:
-    f.write('''streamlit>=1.28.0
-pandas>=1.5.0
-numpy>=1.24.0
-requests>=2.28.0
-''')
-
-with open('config.toml', 'w') as f:
-    f.write('''[theme]
-primaryColor = "#3498db"
-backgroundColor = "#ffffff"
-
-[server]
-port = 8501
-maxUploadSize = 200
-''')
-
-with open('deploy_streamlit.sh', 'w') as f:
-    shebang = "#!/bin/bash"
-    f.write(f'''{shebang}
-echo "Starting PhIP-seq Streamlit Dashboard with Mol*"
-
-if ! command -v streamlit &> /dev/null; then
-    echo "Installing dependencies"
-    pip install -r requirements.txt
-fi
-
-mkdir -p .streamlit
-cp config.toml .streamlit/
-
-streamlit run streamlit_app.py --server.port=8501
-''')
-
-with open('README_streamlit.md', 'w') as f:
-    f.write('''# PhIP-seq Streamlit Dashboard
-
-Interactive dashboard for PhIP-seq epitope analysis with Mol* 3D visualization.
-
-## Features
-
-- **Mol*** Integration: Uses PDBe Mol* Web Component
-- Interactive 3D PhIP-Seq enriched epitope visualization
-- Red highlighting for all enriched epitopes
-- Green highlighting for selected epitope
-
-## Quick Start
-
-pip install -r requirements.txt
-chmod +x deploy_streamlit.sh
-./deploy_streamlit.sh
-
-''')
-
-os.chmod('deploy_streamlit.sh', 0o755)
-print("Streamlit app created successfully!")
-    """
-}
-
-workflow STREAMLIT {
-    take:
-        zscore_file
-        peptide_info
-        pdb_dir
-    
-    main:
-        GENERATE_JSMOL_HTML(zscore_file, peptide_info, pdb_dir)
-        
-        if (params.deploy_streamlit) {
-            CREATE_STREAMLIT_APP(
-                GENERATE_JSMOL_HTML.out.html_files,
-                GENERATE_JSMOL_HTML.out.pdb_files,
-                GENERATE_JSMOL_HTML.out.epitope_data
-            )
-        }
-    
-    emit:
-        html_files = GENERATE_JSMOL_HTML.out.html_files
-        pdb_files = GENERATE_JSMOL_HTML.out.pdb_files
-        logs = GENERATE_JSMOL_HTML.out.logs
-        streamlit_app = params.deploy_streamlit ? CREATE_STREAMLIT_APP.out.app : Channel.empty()
-        deploy_script = params.deploy_streamlit ? CREATE_STREAMLIT_APP.out.deploy_script : Channel.empty()
-}
