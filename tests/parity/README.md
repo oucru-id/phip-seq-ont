@@ -176,3 +176,53 @@ what a normal null predicts. That excess is real in principle, since the model
 is fitted on two controls, but it is inflated by this extreme shallowness.
 Both the hit rule and concordance should be evaluated on real nanopore data
 before either default is fixed.
+
+## Result for the IEDB rework, and a correction
+
+Run against the full export (2,249,585 rows, about 800 MB) on the analysis VM:
+
+| Step | Runs | Time | Peak memory |
+|---|---|---|---|
+| `IEDB_INDEX` | once per run | 33.6 s | 1.1 GB |
+| `IEDB_MATCH` | once per library | 10.5 s | 574 MB |
+| `IEDB_ANNOTATE` | once per sample | 2.1-2.4 s | 130-170 MB |
+
+The previous version did the equivalent of all three for every sample,
+re-reading the export each time, so the heavy work now happens once instead of
+once per sample. The index step confirms the column positions the old code
+hardcoded: the epitope sequence is column 2 and the source organism column 13,
+which is what the old `organism_col_idx = 13` assumed. It was right for this
+export, and nothing in the old code would have noticed if it stopped being.
+
+Of the export, 179,211 rows (8%) are dropped as not being plain sequences:
+entries such as `AA + MCM(A1,A2)` describe modified residues and cannot occur
+as a substring of a library peptide.
+
+### Raising the minimum epitope length does not fix the novelty rate
+
+The plan assumed an `epitope_length_min` of 4 saturated the match rate and
+that 8 would fix it. Measured on the full export against the whole VIR3
+library, that is wrong:
+
+| `epitope_length_min` | Unique epitopes | Peptides containing one | Novel |
+|---|---|---|---|
+| 4 | 2,067,458 | 10,031 of 10,047 (99.8%) | 16 |
+| 8 | 2,046,663 | 10,028 of 10,047 (99.8%) | 19 |
+
+Lowering the floor to 4 adds only about 21,000 epitopes, because IEDB holds
+very few entries that short. The saturation comes from the two million
+8-to-35-residue epitopes already there: across a 39-residue peptide they cover
+essentially any sequence. So `is_novel` is close to meaningless for this
+library at any minimum length, and "99.8% match rate" is not evidence of
+anything biological.
+
+The default stays at 8 because a 4-residue match is not evidence of shared
+epitope anyway, but the novelty column should not be read as a finding. What
+is likely to be informative, and is already emitted per peptide, is
+`longest_match_length` and `num_distinct_epitopes`. Two further options worth
+testing on real data: require the matched epitope's source organism to agree
+with the peptide's organism, and match against a curated subset such as the
+neutralising-epitope list rather than the whole export. Note also that
+`Known epitopes inside hits` counts every overlapping substring match, so 474
+hit peptides yielding 22,747 matches is roughly 48 overlapping epitopes per
+peptide, not 48 distinct findings.
