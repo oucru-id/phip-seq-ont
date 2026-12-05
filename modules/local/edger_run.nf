@@ -14,6 +14,13 @@ process EDGER_RUN {
     // runEdgeR is a beer function, so beer must load even when BEER itself is
     // not run. beer 1.2.0--r42, which this used to use, cannot load at all.
     """
+    # The container runs as the host user with no home directory, so R would
+    # try to create its cache under '/' and PhIPData would fail to load: its
+    # .onLoad opens a BiocFileCache. Keep the cache in the task directory.
+    export HOME="\$PWD"
+    export XDG_CACHE_HOME="\$PWD/.cache"
+    export R_USER_CACHE_DIR="\$PWD/.cache"
+
     run-edger.R --threshold ${params.edgeR_threshold}
 
     cat <<-END_VERSIONS > versions.yml

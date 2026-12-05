@@ -14,6 +14,13 @@ process BEER_RUN {
     // BEER samples an MCMC per non-control sample, so it is much slower than
     // edgeR. It continues from the object edgeR saved.
     """
+    # The container runs as the host user with no home directory, so R would
+    # try to create its cache under '/' and PhIPData would fail to load: its
+    # .onLoad opens a BiocFileCache. Keep the cache in the task directory.
+    export HOME="\$PWD"
+    export XDG_CACHE_HOME="\$PWD/.cache"
+    export R_USER_CACHE_DIR="\$PWD/.cache"
+
     run-beer.R --threshold ${params.beer_probability_threshold}
 
     cat <<-END_VERSIONS > versions.yml
