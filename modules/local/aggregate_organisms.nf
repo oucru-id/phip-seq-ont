@@ -14,8 +14,8 @@ process AGGREGATE_ORGANISMS {
 
     script:
     // The public epitope list is optional. Without one, nothing is marked
-    // public and the public summary columns are zero; requiring it made this
-    // stage unusable for anyone without such a list.
+    // public and the public summary columns are omitted; requiring it made
+    // this stage unusable for anyone without such a list.
     def public_args = public_epitopes.name.startsWith('NO_FILE')
         ? ''
         : "--public-epitopes ${public_epitopes} --public-epitopes-col '${params.public_epitopes_col}'"

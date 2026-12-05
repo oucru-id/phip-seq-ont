@@ -9,7 +9,7 @@ Two fixes came with the move. The column holding public epitope sequences was
 hardcoded as "peptide_translate", so --public_epitopes_col was ignored. And a
 list of public epitopes was mandatory, which made the whole stage unusable
 without one; it is optional now, and without it no epitope is marked public
-and the public summary columns come out as zero.
+and the public summary columns are left out of the output.
 """
 
 import argparse
@@ -258,14 +258,14 @@ class AggregatePhIP:
         """Read the list of public epitopes, if one was given.
 
         Optional: without it, nothing is marked public and the public summary
-        columns are zero. Requiring it made this whole stage unusable for
-        anyone who does not have such a list to hand.
+        columns are left out of the output. Requiring it made this whole stage
+        unusable for anyone who does not have such a list to hand.
         """
 
         if not ARGS.public_epitopes:
             self.logger.info(
                 "No public epitope list given, so no epitope will be marked public "
-                "and the public summary columns will be zero"
+                "and the public summary columns will be omitted"
             )
             return []
 
