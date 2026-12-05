@@ -71,8 +71,8 @@ def main(argv=None):
             print(f"  - {problem}", file=sys.stderr)
         return 1
 
-    table.set_index("peptide_id", inplace=True)
-    table.sort_index(inplace=True)
+    table = table.set_index("peptide_id")
+    table = table.sort_index()
     table.to_csv(args.output, index=True, na_rep="NA")
 
     first, last = int(table.index.min()), int(table.index.max())

@@ -75,6 +75,9 @@ def checkParamValues(params) {
     if (!(params.fastq_stream_func in ['zcat', 'cat'])) {
         problems << "  --fastq_stream_func must be 'zcat' (gzipped FASTQ) or 'cat' (plain FASTQ), got '${params.fastq_stream_func}'"
     }
+    if (asFlag(params.require_replicate_concordance) && !params.sample_grouping_col) {
+        problems << "  --require_replicate_concordance needs --sample_grouping_col, the sample-table column that says which samples are replicates of each other"
+    }
     if (!(params.hit_rule in ['fdr', 'zscore', 'fdr_and_zscore'])) {
         problems << "  --hit_rule must be 'fdr', 'zscore' or 'fdr_and_zscore', got '${params.hit_rule}'"
     }

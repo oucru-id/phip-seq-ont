@@ -107,6 +107,52 @@ def test_missing_zscores_are_left_out_of_the_correction(tmp_path):
     assert not hits.loc[2, "s"]
 
 
+def write_groups(tmp_path, groups):
+    rows = [{"sample_id": i, "sample_ID": s, "group": g}
+            for i, (s, g) in enumerate(groups.items())]
+    path = tmp_path / "sample_id_map.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def test_concordance_keeps_only_hits_seen_in_every_replicate(tmp_path):
+    frame = pd.DataFrame(
+        {
+            "rep1": [5.0, 5.0, 0.0, 5.0],
+            "rep2": [5.0, 0.0, 0.0, 5.0],
+            "solo": [5.0, 0.0, 0.0, 0.0],
+        },
+        index=pd.Index([1, 2, 3, 4], name="peptide_id"),
+    )
+    zpath = tmp_path / "z.csv"
+    frame.to_csv(zpath)
+    groups = write_groups(tmp_path, {"rep1": "subject", "rep2": "subject", "solo": "other"})
+    hits, _ = run(
+        zpath, tmp_path, rule="zscore", zscore_threshold=3.5, sample_groups=groups,
+    )
+    # Without the flag nothing is filtered.
+    assert hits.loc[2, "rep1"]
+
+    args = ["--zscore", str(zpath), "--rule", "zscore", "--zscore-threshold", "3.5",
+            "--output-dir", str(tmp_path / "c"), "--per-sample-dir", str(tmp_path / "ch"),
+            "--sample-groups", str(groups), "--require-concordance"]
+    assert call_hits.main(args) == 0
+    concordant = pd.read_csv(tmp_path / "c" / "significant_hits.csv", index_col=0)
+    # Peptide 1 and 4 are hits in both replicates; peptide 2 only in rep1.
+    assert concordant["rep1"].tolist() == [True, False, False, True]
+    assert concordant["rep2"].tolist() == [True, False, False, True]
+    # A sample with no replicate is left alone.
+    assert concordant["solo"].tolist() == [True, False, False, False]
+
+
+def test_concordance_requires_groups(zscores, tmp_path):
+    _, path = zscores
+    code = call_hits.main(
+        ["--zscore", str(path), "--require-concordance", "--output-dir", str(tmp_path)]
+    )
+    assert code == 1
+
+
 def test_rejects_alpha_out_of_range(zscores, tmp_path):
     _, path = zscores
     code = call_hits.main(

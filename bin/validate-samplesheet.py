@@ -30,6 +30,11 @@ def parse_args(argv=None):
         default="true",
         help="Require at least two beads_only samples (needed to fit z-scores)",
     )
+    parser.add_argument(
+        "--grouping-column",
+        default=None,
+        help="Sample-table column identifying replicate groups, written to the id map",
+    )
     return parser.parse_args(argv)
 
 
@@ -88,18 +93,50 @@ def main(argv=None):
         return 1
 
     table["sample_id"] = range(len(table))
-    table.set_index("sample_id", inplace=True)
+    table = table.set_index("sample_id")
     table.to_csv(args.output, index=True, na_rep="NA")
 
     label = "sample_ID" if "sample_ID" in table.columns else None
-    id_map = pd.DataFrame(
-        {
-            "sample_id": table.index,
-            "sample_ID": table[label] if label else [f"sample_{i}" for i in table.index],
-        }
-    )
+    names = table[label] if label else pd.Series([f"sample_{i}" for i in table.index], index=table.index)
+    id_map = pd.DataFrame({"sample_id": table.index, "sample_ID": names.to_numpy()})
     if "control_status" in table.columns:
         id_map["control_status"] = table["control_status"].to_numpy()
+
+    # The replicate group each sample belongs to. Samples sharing a group are
+    # replicates of one another, which is what the concordance rule in
+    # call-hits.py uses. With no grouping column, every sample is its own
+    # group, so the rule becomes a no-op rather than silently merging samples.
+    if args.grouping_column:
+        if args.grouping_column not in table.columns:
+            print(
+                f"--grouping-column '{args.grouping_column}' is not a column in "
+                f"{args.samplesheet}. Available: {sorted(table.columns)}",
+                file=sys.stderr,
+            )
+            return 1
+        raw = table[args.grouping_column]
+        missing = raw.isna()
+        # A sample with no group value has no replicate partner, so it becomes
+        # a group of its own. Grouping all the missing values together would be
+        # wrong: beads-only controls typically have no participant at all, and
+        # pooling them would treat independent controls as replicates.
+        groups = raw.astype(str).where(~missing, names.astype(str))
+        if missing.any():
+            print(
+                f"[validate-samplesheet] {int(missing.sum())} sample(s) have no value in "
+                f"'{args.grouping_column}' and are treated as having no replicate: "
+                + ", ".join(names[missing].astype(str).tolist()[:8])
+            )
+        id_map["group"] = groups.to_numpy()
+        sizes = groups.value_counts()
+        replicated = sizes[sizes > 1]
+        print(
+            f"[validate-samplesheet] replicate groups from '{args.grouping_column}': "
+            f"{len(replicated)} group(s) with replicates, {int((sizes == 1).sum())} single sample(s)"
+        )
+    else:
+        id_map["group"] = names.to_numpy()
+
     id_map.to_csv(args.id_map, index=False)
 
     print(f"[validate-samplesheet] {len(table)} samples validated; mapping written to {args.id_map}")

@@ -43,6 +43,18 @@ def parse_args(argv=None):
     parser.add_argument("--rule", default="fdr_and_zscore", choices=RULES)
     parser.add_argument("--fdr-alpha", type=float, default=0.05)
     parser.add_argument("--zscore-threshold", type=float, default=3.5)
+    parser.add_argument(
+        "--sample-groups",
+        help="sample_id_map.csv, which carries a 'group' column naming each "
+             "sample's replicate group",
+    )
+    parser.add_argument(
+        "--require-concordance",
+        action="store_true",
+        help="Keep a hit only where it is called in every replicate of its group. "
+             "This is how upstream phip-flow controls multiplicity, and it makes no "
+             "distributional assumption, unlike correcting p-values derived from z.",
+    )
     parser.add_argument("--output-dir", default=".", help="Where the matrices are written")
     parser.add_argument(
         "--per-sample-dir",
@@ -62,8 +74,52 @@ def benjamini_hochberg(p_values):
     return adjusted
 
 
+def read_groups(path, samples):
+    """Map replicate group -> the sample columns belonging to it."""
+    frame = pd.read_csv(path)
+    for column in ("sample_ID", "group"):
+        if column not in frame.columns:
+            raise ValueError(f"{path}: missing column '{column}'")
+    groups = {}
+    for row in frame.itertuples():
+        name = str(row.sample_ID)
+        if name in samples:
+            groups.setdefault(str(row.group), []).append(name)
+    unknown = set(samples) - {str(r.sample_ID) for r in frame.itertuples()}
+    if unknown:
+        raise ValueError(
+            f"{path}: no replicate group for sample(s) {sorted(unknown)[:8]}"
+        )
+    return groups
+
+
+def apply_concordance(hits, groups):
+    """Drop hits not seen in every replicate of their group.
+
+    Returns the filtered matrix and the number of peptide-group pairs that were
+    called in some replicates but not all. Those are the cases a single-sample
+    rule would have kept on the strength of one measurement.
+    """
+    filtered = hits.copy()
+    discordant = 0
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        block = hits[members]
+        all_hit = block.all(axis=1)
+        any_hit = block.any(axis=1)
+        discordant += int((any_hit & ~all_hit).sum())
+        for member in members:
+            filtered[member] = all_hit
+    return filtered, discordant
+
+
 def main(argv=None):
     args = parse_args(argv)
+
+    if args.require_concordance and not args.sample_groups:
+        print("--require-concordance needs --sample-groups", file=sys.stderr)
+        return 1
 
     if not 0.0 < args.fdr_alpha <= 1.0:
         print(f"--fdr-alpha must be in (0, 1], got {args.fdr_alpha}", file=sys.stderr)
@@ -96,6 +152,20 @@ def main(argv=None):
     else:
         hits = by_fdr & by_zscore
 
+    before_concordance = int(hits.to_numpy().sum())
+    discordant = 0
+    if args.require_concordance:
+        groups = read_groups(args.sample_groups, set(hits.columns))
+        replicated = {g: m for g, m in groups.items() if len(m) > 1}
+        if not replicated:
+            print(
+                "[call-hits] warning: --require-concordance was asked for, but no "
+                "replicate group has more than one sample, so nothing is filtered. "
+                "Check --sample_grouping_col.",
+                file=sys.stderr,
+            )
+        hits, discordant = apply_concordance(hits, groups)
+
     clipped = np.clip(adjusted.astype(float), 1e-300, 1.0)
     log_adjusted = -np.log10(clipped)
 
@@ -119,13 +189,27 @@ def main(argv=None):
         f"z >= {args.zscore_threshold}: "
         + ", ".join(f"{sample} {int(n)}" for sample, n in counts.items())
     )
-    if args.rule != "fdr":
-        only_fdr = int((by_fdr & ~hits).to_numpy().sum())
+    if args.rule == "zscore":
+        only_fdr = int((by_fdr & ~by_zscore).to_numpy().sum())
+        if only_fdr:
+            print(
+                f"[call-hits] for reference, {only_fdr} peptide-sample pairs would pass "
+                f"BH at alpha {args.fdr_alpha} but not z >= {args.zscore_threshold}"
+            )
+    elif args.rule == "fdr_and_zscore":
+        only_fdr = int((by_fdr & ~by_zscore).to_numpy().sum())
         if only_fdr:
             print(
                 f"[call-hits] {only_fdr} peptide-sample pairs passed the FDR cutoff but "
                 f"not the z-score threshold, and are not counted as hits"
             )
+    if args.require_concordance:
+        kept = int(hits.to_numpy().sum())
+        print(
+            f"[call-hits] replicate concordance: {discordant} peptide-group pairs were "
+            f"called in some replicates but not all; hits went from {before_concordance} "
+            f"to {kept} peptide-sample pairs"
+        )
     return 0
 
 

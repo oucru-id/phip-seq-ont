@@ -162,10 +162,16 @@
         },
         "hit_rule": {
           "type": "string",
-          "default": "fdr_and_zscore",
+          "default": "zscore",
           "enum": ["fdr", "zscore", "fdr_and_zscore"],
           "description": "How a peptide is called as a hit.",
-          "help_text": "'fdr' is BH-adjusted p at most fdr_alpha; 'zscore' is z at least zscore_threshold; 'fdr_and_zscore' requires both. The z-scores come from an empirical binned model, so the p-values derived from them are approximate, and requiring a minimum z as well stops a small shift from being called only because it clears the multiplicity correction."
+          "help_text": "'zscore' is z at least zscore_threshold; 'fdr' is BH-adjusted p at most fdr_alpha; 'fdr_and_zscore' requires both. Because p is computed as 1 - Phi(z), both criteria threshold the same statistic, so 'fdr_and_zscore' is simply the stricter of two cutoffs. The default is 'zscore' because the z-scores are fitted on few control samples and their tails are much heavier than normal, which makes the derived p-values anti-conservative."
+        },
+        "require_replicate_concordance": {
+          "type": ["boolean", "string"],
+          "default": false,
+          "description": "Keep a hit only where every replicate in its group calls it.",
+          "help_text": "Upstream phip-flow's multiplicity control. Requires sample_grouping_col to name the sample-table column that identifies replicates."
         },
         "fdr_alpha": {
           "type": "number",

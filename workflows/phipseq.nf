@@ -58,7 +58,7 @@ workflow PHIPSEQ {
     ch_hits_matrix     = Channel.value(file("${projectDir}/assets/NO_FILE_HITS", checkIfExists: true))
     ch_hits_per_sample = Channel.empty()
     if (asFlag(params.run_zscore_fdr_analysis)) {
-        CALL_HITS(ch_zscore)
+        CALL_HITS(ch_zscore, INPUT_CHECK.out.id_map)
         ch_hits_matrix = CALL_HITS.out.matrices
             .flatten()
             .filter { path -> path.name.startsWith('significant_hits') }
