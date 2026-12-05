@@ -9,7 +9,7 @@ IEDB annotation, visualisation and the dashboard with no message at all.
 Every optional stage is gated by its own flag, and each flag is actually read.
 */
 
-include { IEDB      } from './iedb_annotation.nf'
+include { IEDB      } from '../subworkflows/local/iedb.nf'
 include { FHIR      } from './fhir_report.nf'
 include { VISUALIZE } from './visualization.nf'
 include { STREAMLIT } from './streamlit.nf'

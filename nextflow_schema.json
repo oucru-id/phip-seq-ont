@@ -260,18 +260,6 @@
           "type": "integer",
           "default": 35,
           "description": "Longest IEDB epitope to consider."
-        },
-        "max_workers": {
-          "type": "integer",
-          "default": 4,
-          "minimum": 1,
-          "description": "CPUs requested for the IEDB annotation step."
-        },
-        "chunk_size": {
-          "type": "integer",
-          "default": 100,
-          "description": "Row chunk size when streaming the IEDB export.",
-          "hidden": true
         }
       }
     },
@@ -463,7 +451,9 @@
         "bowtie_optional_args": { "type": "string", "description": "Renamed to bowtie2_args.", "hidden": true },
         "iedb_database": { "type": "string", "description": "Renamed to iedb_tsv.", "hidden": true },
         "version": { "type": "string", "description": "Removed: use the manifest version.", "hidden": true },
-        "neutralization_db": { "type": "string", "description": "Removed with the neutralization scoring stage.", "hidden": true }
+        "neutralization_db": { "type": "string", "description": "Removed with the neutralization scoring stage.", "hidden": true },
+        "max_workers": { "type": ["integer", "string"], "description": "Removed: IEDB matching runs once per library.", "hidden": true },
+        "chunk_size": { "type": ["integer", "string"], "description": "Removed: the IEDB export is streamed in fixed chunks.", "hidden": true }
       }
     }
   },

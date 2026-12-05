@@ -33,7 +33,9 @@ def RETIRED_PARAMS() {
         bowtie_optional_args: "renamed to --bowtie2_args",
         iedb_database       : "renamed to --iedb_tsv",
         version             : "removed: the pipeline version comes from the manifest, see `nextflow run . -version`",
-        neutralization_db   : "removed with the neutralization scoring stage"
+        neutralization_db   : "removed with the neutralization scoring stage",
+        max_workers         : "no longer used: IEDB matching now runs once per library instead of in a worker pool per sample",
+        chunk_size          : "no longer used: the IEDB export is streamed in fixed chunks"
     ]
 }
 
