@@ -11,7 +11,7 @@ include { FOLD_ENRICHMENT        } from '../../modules/local/fold_enrichment.nf'
 include { ZSCORE_FIT_PREDICT     } from '../../modules/local/zscore_fit_predict.nf'
 include { DATASET_MERGE          } from '../../modules/local/dataset_merge.nf'
 
-include { edgeR_BEER_workflows } from '../../workflows/edgeR_BEER.nf'
+include { EDGER_BEER } from './edger_beer.nf'
 
 include { asFlag } from './utils_params.nf'
 
@@ -39,11 +39,12 @@ workflow NORMALIZE {
             versions = versions.mix(ZSCORE_FIT_PREDICT.out.versions)
         }
 
-        // edgeR and BEER are gated independently: previously edgeR only ran
-        // through the BEER branch, so --run_edgeR on its own did nothing.
+        // edgeR, and optionally BEER, add their own layers. Gated independently:
+        // previously edgeR only ran through the BEER branch.
         if (asFlag(params.run_edgeR) || asFlag(params.run_BEER)) {
-            edgeR_BEER_workflows(dataset)
-            layers = layers.mix(edgeR_BEER_workflows.out)
+            EDGER_BEER(dataset)
+            layers   = layers.mix(EDGER_BEER.out.datasets)
+            versions = versions.mix(EDGER_BEER.out.versions)
         }
 
         DATASET_MERGE(layers.collect())

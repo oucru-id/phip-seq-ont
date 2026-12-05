@@ -210,6 +210,13 @@
           "type": ["boolean", "string"],
           "description": "Run edgeR differential enrichment."
         },
+        "beer_probability_threshold": {
+          "type": "number",
+          "default": 0.5,
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "Posterior probability above which BEER calls a peptide enriched."
+        },
         "run_BEER": {
           "type": ["boolean", "string"],
           "description": "Run BEER. Requires run_edgeR, whose PhIPData object it consumes."
