@@ -1,10 +1,54 @@
 #!/usr/bin/env python3
+"""Summarise one sample's enriched epitopes by organism.
 
+Ported from a Nextflow script template, so the analysis below is unchanged.
+The values it used to receive by string interpolation are arguments now, which
+means it can be run and tested on its own.
+
+Two fixes came with the move. The column holding public epitope sequences was
+hardcoded as "peptide_translate", so --public_epitopes_col was ignored. And a
+list of public epitopes was mandatory, which made the whole stage unusable
+without one; it is optional now, and without it no epitope is marked public
+and the public summary columns come out as zero.
+"""
+
+import argparse
 import os
 from typing import List
 import pandas as pd
 import logging
 from scipy.stats import gmean
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--sample", required=True, help="Sample to summarise")
+    parser.add_argument("--dataset-prefix", default="data", help="Prefix of the exported tables")
+    parser.add_argument(
+        "--max-overlap",
+        default="7",
+        help="Longest shared run of residues that still counts as two distinct epitopes",
+    )
+    parser.add_argument("--zscore-threshold", default="3.5")
+    parser.add_argument("--org-column", default="Organism", help="Peptide-table column naming the organism")
+    parser.add_argument(
+        "--seq-column", default="peptide", help="Peptide-table column holding the amino-acid sequence"
+    )
+    parser.add_argument(
+        "--sample-grouping-col", default="", help="Sample-table column mapping replicates to samples"
+    )
+    parser.add_argument("--public-epitopes", default=None, help="Optional CSV of public epitope sequences")
+    parser.add_argument(
+        "--public-epitopes-col",
+        default="peptide_translate",
+        help="Column of --public-epitopes holding the amino-acid sequence",
+    )
+    return parser.parse_args(argv)
+
+
+ARGS = parse_args()
 
 # APPROACH
 
@@ -62,21 +106,21 @@ class AggregatePhIP:
         self.peptide_mapping = self.read_peptide_mapping()
 
         # The user must specify the maximum overlap
-        self.max_overlap = int("!{params.max_overlap}")
+        self.max_overlap = int(ARGS.max_overlap)
         self.logger.info(f"Maximum overlap: {self.max_overlap}")
 
         # The user must specify the minimum z-score threshold
-        self.zscore_threshold = float("!{params.zscore_threshold}")
+        self.zscore_threshold = float(ARGS.zscore_threshold)
         self.logger.info(f"Z-score threshold: {self.zscore_threshold}")
 
         # Read in the z-scores
-        zscores_fp = "!{params.dataset_prefix}_zscore.csv.gz"
+        zscores_fp = f"{ARGS.dataset_prefix}_zscore.csv.gz"
         self.logger.info(f"Reading in z-scores from: {zscores_fp}")
         assert os.path.exists(zscores_fp)
         self.zscores = pd.read_csv(zscores_fp, index_col=0)
 
         # Read in the edgeR hits (if present)
-        edgeR_hits_fp = "!{params.dataset_prefix}_edgeR_hits.csv.gz"
+        edgeR_hits_fp = f"{ARGS.dataset_prefix}_edgeR_hits.csv.gz"
         if os.path.exists(edgeR_hits_fp):
             self.logger.info(f"Reading in edgeR hits from: {edgeR_hits_fp}")
             self.edgeR_hits = pd.read_csv(
@@ -98,7 +142,7 @@ class AggregatePhIP:
         self.sample_table = self.apply_max_overlap_filter()
 
         # Save to CSV
-        self.sample_table.to_csv("!{sample_id}.peptide.ebs.csv.gz", index=None)
+        self.sample_table.to_csv(f"{ARGS.sample}.peptide.ebs.csv.gz", index=None)
 
         # Group the peptides by organism
         self.logger.info("Grouping peptides by organism")
@@ -106,7 +150,7 @@ class AggregatePhIP:
 
         # Save to CSV
         self.logger.info("Writing organism-level outputs to CSV")
-        self.organism_table.to_csv("!{sample_id}.organism.summary.csv.gz", index=None)
+        self.organism_table.to_csv(f"{ARGS.sample}.organism.summary.csv.gz", index=None)
 
         self.logger.info("Done")
 
@@ -131,7 +175,7 @@ class AggregatePhIP:
         """Read a mapping of replicates to samples."""
 
         # The user must specify a CSV containing the sample mapping
-        sample_mapping_fp = "!{params.dataset_prefix}_sample_annotation_table.csv.gz"
+        sample_mapping_fp = f"{ARGS.dataset_prefix}_sample_annotation_table.csv.gz"
         self.logger.info(f"Reading in sample mapping from: {sample_mapping_fp}")
         assert os.path.exists(sample_mapping_fp)
 
@@ -141,7 +185,7 @@ class AggregatePhIP:
 
         # If the user specified a column used to group replicates
         # from the same sample
-        sample_grouping_col = "!{params.sample_grouping_col}"
+        sample_grouping_col = ARGS.sample_grouping_col or ""
         if len(sample_grouping_col) > 0:
 
             # Make sure that the column is present in the table
@@ -163,7 +207,7 @@ class AggregatePhIP:
     def read_peptide_mapping(self) -> pd.DataFrame:
         """Read the table mapping peptides (by ID) to organism, protein, and start position ('pos')."""
 
-        peptide_mapping_fp = "!{params.dataset_prefix}_peptide_annotation_table.csv.gz"
+        peptide_mapping_fp = f"{ARGS.dataset_prefix}_peptide_annotation_table.csv.gz"
         self.logger.info(f"Reading in peptide mappings from: {peptide_mapping_fp}")
         assert os.path.exists(peptide_mapping_fp)
 
@@ -174,9 +218,9 @@ class AggregatePhIP:
         # Map the user-provided names to controlled values
         mapping = {
             # The user must specify the column used to group peptides by organism
-            "!{params.peptide_org_col}": "organism",
+            ARGS.org_column: "organism",
             # And by the protein sequence (which corresponds to the public epitope sequences)
-            "!{params.peptide_seq_col}": "seq"
+            ARGS.seq_column: "seq"
         }
 
         # For each of the user-provided columns
@@ -212,22 +256,37 @@ class AggregatePhIP:
         return df
 
     def read_public_epitopes(self) -> List[str]:
-        """Read the list of public epitopes provided."""
+        """Read the list of public epitopes, if one was given.
 
-        # Table of public epitopes
-        df = pd.read_csv("!{public_epitopes_csv}")
+        Optional: without it, nothing is marked public and the public summary
+        columns are zero. Requiring it made this whole stage unusable for
+        anyone who does not have such a list to hand.
+        """
+
+        if not ARGS.public_epitopes:
+            self.logger.info(
+                "No public epitope list given, so no epitope will be marked public "
+                "and the public summary columns will be zero"
+            )
+            return []
+
+        df = pd.read_csv(ARGS.public_epitopes)
         self.logger.info(f"Public epitope table has {df.shape[0]:,} rows")
 
-        # The user must specify the column which contains the public epitopes
-        public_epitopes_col = "peptide_translate"
+        # The column is named by --public-epitopes-col; it used to be hardcoded.
+        public_epitopes_col = ARGS.public_epitopes_col
 
-        msg = f"Column not found: {public_epitopes_col} in ({', '.join(df.columns.values)})"
+        msg = (
+            f"Column '{public_epitopes_col}' not found in {ARGS.public_epitopes}. "
+            f"It has: {', '.join(map(str, df.columns.values))}. "
+            f"Set --public_epitopes_col to the column holding the amino-acid sequences."
+        )
         assert public_epitopes_col in df.columns.values, msg
 
-        # Strip everything after the "*"
+        # Strip anything after a "*", which marks a stop codon.
         return df[
             public_epitopes_col
-        ].apply(
+        ].dropna().astype(str).apply(
             lambda s: s.split("*")[0]
         ).tolist()
 
@@ -238,10 +297,10 @@ class AggregatePhIP:
         replicates = [
             rep_i
             for rep_i in self.zscores.columns.values
-            if self.sample_mapping.get(int(rep_i)) == '!{sample_id}'
+            if self.sample_mapping.get(int(rep_i)) == ARGS.sample
         ]
 
-        self.logger.info(f"Filtering down to the {len(replicates):,} replicates for sample '!{sample_id}'")
+        self.logger.info(f"Filtering down to the {len(replicates):,} replicates for sample '{ARGS.sample}'")
         assert len(replicates) > 0
 
         # Take a slice of the table
@@ -257,7 +316,7 @@ class AggregatePhIP:
                 if self.has_edgeR_hits
                 else None
             ),
-            sample='!{sample_id}'
+            sample=ARGS.sample
         ).reset_index(
         ).rename(
             columns=dict(index="peptide")

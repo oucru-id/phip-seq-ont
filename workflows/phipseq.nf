@@ -13,7 +13,7 @@ include { IEDB      } from '../subworkflows/local/iedb.nf'
 include { FHIR      } from './fhir_report.nf'
 include { VISUALIZE } from '../subworkflows/local/visualize.nf'
 include { DASHBOARD } from '../subworkflows/local/dashboard.nf'
-include { AGG       } from './aggregate.nf'
+include { AGG       } from '../subworkflows/local/aggregate.nf'
 
 include { INPUT_CHECK       } from '../subworkflows/local/input_check.nf'
 include { PREPARE_REFERENCE } from '../subworkflows/local/prepare_reference.nf'
@@ -127,6 +127,6 @@ workflow PHIPSEQ {
     // Organism-level summaries. This stage existed in the repository but was
     // never called by the entry workflow.
     if (asFlag(params.summarize_by_organism)) {
-        AGG(EXPORT.out.binary, EXPORT.out.wide, EXPORT.out.tall)
+        AGG(EXPORT.out.wide, INPUT_CHECK.out.id_map)
     }
 }

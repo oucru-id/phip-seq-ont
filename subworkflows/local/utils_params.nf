@@ -160,9 +160,6 @@ def checkParamValues(params) {
     if (asFlag(params.run_virus_score_analysis) && !asFlag(params.run_zscore_fdr_analysis)) {
         problems << "  --run_virus_score_analysis requires --run_zscore_fdr_analysis, because virus scores are computed from called hits"
     }
-    if (asFlag(params.summarize_by_organism) && !params.public_epitopes_csv) {
-        problems << "  --summarize_by_organism currently requires --public_epitopes_csv (a CSV of public epitopes)"
-    }
     if (asFlag(params.summarize_by_organism) && !asFlag(params.output_tall_csv)) {
         log.warn "--summarize_by_organism is enabled but --output_tall_csv is false: the aggregation stage consumes the tall table as well as the wide one."
     }
