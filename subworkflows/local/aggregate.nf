@@ -21,12 +21,20 @@ workflow AGG {
             ? file(params.public_epitopes_csv, checkIfExists: true)
             : no_epitopes
 
-        // One task per sample, each given every wide table.
-        samples = id_map
+        // One task per replicate group, each given every wide table. The unit
+        // is the group, not the sample: the whole point of this stage is to
+        // combine replicates of the same subject.
+        groups = id_map
             .splitCsv(header: true)
-            .map { row -> [id: row.sample_ID] }
+            .map { row -> (row.group ?: row.sample_ID) as String }
+            .unique()
+            .map { group -> [id: group] }
 
-        AGGREGATE_ORGANISMS(samples.combine(wide.collect().map { files -> [files] }), epitopes)
+        AGGREGATE_ORGANISMS(
+            groups.combine(wide.collect().map { files -> [files] }),
+            id_map,
+            epitopes
+        )
 
         JOIN_ORGANISMS(
             AGGREGATE_ORGANISMS.out.peptides

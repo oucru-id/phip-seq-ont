@@ -4,6 +4,7 @@ process AGGREGATE_ORGANISMS {
 
     input:
     tuple val(meta), path(tables)
+    path id_map
     path public_epitopes
 
     output:
@@ -20,7 +21,7 @@ process AGGREGATE_ORGANISMS {
         : "--public-epitopes ${public_epitopes} --public-epitopes-col '${params.public_epitopes_col}'"
     def grouping = params.sample_grouping_col ? "--sample-grouping-col '${params.sample_grouping_col}'" : ''
     """
-    aggregate-organisms.py --sample '${meta.id}' --dataset-prefix ${params.dataset_prefix} --max-overlap ${params.max_overlap} --zscore-threshold ${params.zscore_threshold} --org-column '${params.peptide_org_col}' --seq-column '${params.peptide_seq_col}' ${grouping} ${public_args}
+    aggregate-organisms.py --sample '${meta.id}' --id-map ${id_map} --dataset-prefix ${params.dataset_prefix} --max-overlap ${params.max_overlap} --zscore-threshold ${params.zscore_threshold} --org-column '${params.peptide_org_col}' --seq-column '${params.peptide_seq_col}' ${grouping} ${public_args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

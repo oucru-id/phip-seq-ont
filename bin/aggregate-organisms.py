@@ -24,7 +24,8 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--sample", required=True, help="Sample to summarise")
+    parser.add_argument("--sample", required=True, help="Replicate group to summarise")
+    parser.add_argument("--id-map", required=True, help="sample_id_map.csv, which carries sample_ID and group")
     parser.add_argument("--dataset-prefix", default="data", help="Prefix of the exported tables")
     parser.add_argument(
         "--max-overlap",
@@ -171,38 +172,36 @@ class AggregatePhIP:
 
         return logger
 
-    def read_sample_mapping(self) -> pd.Series:
-        """Read a mapping of replicates to samples."""
+    def read_sample_mapping(self) -> dict:
+        """Map each column of the exported tables to its replicate group.
 
-        # The user must specify a CSV containing the sample mapping
-        sample_mapping_fp = f"{ARGS.dataset_prefix}_sample_annotation_table.csv.gz"
-        self.logger.info(f"Reading in sample mapping from: {sample_mapping_fp}")
-        assert os.path.exists(sample_mapping_fp)
+        The columns are sample names. They used to be phippery's integer
+        sample positions, and this read them as integers; the exported tables
+        now carry sample names, so an integer conversion would fail outright.
 
-        # Read in the table
-        df = pd.read_csv(sample_mapping_fp, index_col=0)
-        self.logger.info(f"Sample mapping table has {df.shape[0]:,} rows and {df.shape[1]:,} columns")
+        The grouping comes from the published sample id map, which already
+        resolves --sample_grouping_col into a `group` column, rather than
+        being re-derived from the sample annotation table here.
+        """
 
-        # If the user specified a column used to group replicates
-        # from the same sample
-        sample_grouping_col = ARGS.sample_grouping_col or ""
-        if len(sample_grouping_col) > 0:
+        self.logger.info(f"Reading the sample id map from: {ARGS.id_map}")
+        df = pd.read_csv(ARGS.id_map)
 
-            # Make sure that the column is present in the table
-            msg = f"Column '{sample_grouping_col}' not found ({', '.join(df.columns.values)})"
-            assert sample_grouping_col in df.columns.values, msg
+        msg = f"'sample_ID' not found in {ARGS.id_map} ({', '.join(map(str, df.columns.values))})"
+        assert "sample_ID" in df.columns.values, msg
 
-            # Return the column mapping of replicates to samples
-            return df[sample_grouping_col]
-
-        # Otherwise, if no grouping was specified
+        names = df["sample_ID"].astype(str)
+        if "group" in df.columns.values:
+            groups = df["group"].astype(str)
         else:
+            groups = names
 
-            # Just treat each sample the same
-            return {
-                int(replicate_id): str(replicate_id)
-                for replicate_id in df.index.values
-            }
+        mapping = dict(zip(names, groups))
+        n_groups = len(set(mapping.values()))
+        self.logger.info(
+            f"{len(mapping):,} samples in {n_groups:,} replicate group(s)"
+        )
+        return mapping
 
     def read_peptide_mapping(self) -> pd.DataFrame:
         """Read the table mapping peptides (by ID) to organism, protein, and start position ('pos')."""
@@ -293,15 +292,21 @@ class AggregatePhIP:
     def group_replicates(self) -> pd.DataFrame:
         """Group together the replicates of the same sample."""
 
-        # Get the replicates which should be combined for this sample
+        # Columns belonging to this replicate group. Compared as strings: the
+        # columns are sample names now, not integer positions.
         replicates = [
             rep_i
             for rep_i in self.zscores.columns.values
-            if self.sample_mapping.get(int(rep_i)) == ARGS.sample
+            if self.sample_mapping.get(str(rep_i)) == ARGS.sample
         ]
 
         self.logger.info(f"Filtering down to the {len(replicates):,} replicates for sample '{ARGS.sample}'")
-        assert len(replicates) > 0
+        msg = (
+            f"No column of the z-score table belongs to group '{ARGS.sample}'. "
+            f"Columns: {', '.join(map(str, self.zscores.columns.values[:8]))}. "
+            f"Groups: {', '.join(sorted(set(self.sample_mapping.values()))[:8])}."
+        )
+        assert len(replicates) > 0, msg
 
         # Take a slice of the table
         df = self.zscores.reindex(columns=replicates)
