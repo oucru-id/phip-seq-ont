@@ -226,3 +226,47 @@ neutralising-epitope list rather than the whole export. Note also that
 `Known epitopes inside hits` counts every overlapping substring match, so 474
 hit peptides yielding 22,747 matches is roughly 48 overlapping epitopes per
 peptide, not 48 distinct findings.
+
+## edgeR runs again, and says there is nothing to find
+
+edgeR had not run successfully in this repository for some time. It now
+completes in 14 s on the example data and its layers reach the exported
+tables. It calls **zero hits in every sample**, where the z-score rule calls
+297 to 625.
+
+That is not a failure of the step. Checked directly:
+
+- the model fitted: logFC spans -11.07 to +6.91, and p-values are present for
+  all 10,047 peptides in each of the four empirical samples (the beads-only
+  columns are not tested, which accounts for the missing values)
+- the smallest raw p-value anywhere is **0.0144**
+- Benjamini-Hochberg over 10,047 tests needs the smallest p below
+  **4.98e-6** before it can call even one hit
+
+So edgeR is three orders of magnitude from significance, and reports that
+honestly.
+
+### Why, and what it says about the z-scores
+
+The example data is far too shallow for an inferential claim:
+
+| | |
+|---|---|
+| total reads per sample | 4,324 to 5,172 |
+| peptides with zero counts | 7,449 to 8,676 of 10,047 |
+| highest count anywhere | 595 |
+
+The five strongest z-scores in sample 45_1 are backed by 6 to 8 reads against
+zero in both controls. For example peptide 1445 scores z = 15.2 from 8 reads.
+A peptide with 8 of a sample's ~4,500 reads is not distinguishable from noise
+once 10,047 tests are accounted for, which is exactly what edgeR reports.
+
+This is the mechanism behind the calibration excess recorded earlier. Where
+three quarters of control counts are zero, the bin-level standard deviation
+the z-score divides by is tiny, so any non-zero count becomes many standard
+deviations from the mean. The z-scores are not measuring enrichment at this
+depth; they are measuring the smallness of the control variance.
+
+**Neither caller should be judged from this data.** The comparison needs real
+nanopore depth (`Percobaan1_VIR3` in the bucket) before any default hit rule
+is settled.
