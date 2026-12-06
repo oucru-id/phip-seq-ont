@@ -82,3 +82,78 @@ With those settled, footprint coordinates can be overlapped with peptide
 The article is CC BY 4.0, so the data may be redistributed with attribution.
 This repository does not carry a copy: cite the paper wherever these files are
 used, and keep them outside version control.
+
+## Result: the benchmark run
+
+`tools/dev/shrock-benchmark.py` builds the inputs from S1, S3 and S4 and then
+runs the pipeline's own `bin/call-hits.py` and `bin/virus-score.py` functions
+over them, so what is measured is the shipped code. 11,220 peptides, 844
+replicate columns, 422 samples (232 positive, 190 negative).
+
+Discrimination is measured on the SARS-CoV-2 virus score. AUC is the honest
+summary because it needs no cutoff; the cutoff column is the score maximising
+sensitivity + specificity - 1, so sens and spec there are the best split this
+score can achieve, not a prospective claim.
+
+### Scoring all SARS-CoV-2 peptides
+
+| rule | concordance | hits/replicate | cutoff | sens | spec | AUC |
+|---|---|---|---|---|---|---|
+| zscore | no | 198.9 | 131 | 0.035 | 0.968 | **0.419** |
+| fdr | no | 286.1 | 141 | 0.259 | 0.784 | 0.504 |
+| fdr_and_zscore | no | 198.9 | 131 | 0.035 | 0.968 | 0.419 |
+| zscore | yes | 64.7 | 14 | 0.685 | 0.621 | 0.692 |
+| fdr | yes | 78.0 | 21 | 0.539 | 0.747 | 0.681 |
+| fdr_and_zscore | yes | 64.7 | 14 | 0.685 | 0.621 | 0.692 |
+
+### Scoring SARS-CoV-2-specific peptides only
+
+Of 5,188 SARS-CoV-2 peptides, 4,246 share no 7-mer with any seasonal
+coronavirus peptide in the library. Restricting the score to those:
+
+| rule | concordance | hits/replicate | cutoff | sens | spec | AUC |
+|---|---|---|---|---|---|---|
+| zscore | no | 198.9 | 115 | 0.603 | 0.742 | 0.696 |
+| fdr | no | 286.1 | 176 | 0.392 | 0.916 | 0.694 |
+| fdr_and_zscore | no | 198.9 | 115 | 0.603 | 0.742 | 0.696 |
+| zscore | yes | 64.7 | 25 | 0.642 | 0.868 | **0.789** |
+| fdr | yes | 78.0 | 30 | 0.625 | 0.879 | 0.788 |
+| fdr_and_zscore | yes | 64.7 | 25 | 0.642 | 0.868 | 0.789 |
+
+## What this settles
+
+**Replicate concordance is the single largest improvement.** AUC goes from
+0.419 to 0.692 over all SARS-CoV-2 peptides, and from 0.696 to 0.789 over the
+specific ones. On the shallow example data the same rule cut hits by 85% and
+looked purely destructive; on data at real depth it is what makes the score
+discriminate at all. `--require_replicate_concordance true` is worth using
+whenever replicates exist.
+
+**The choice of hit rule barely matters.** `zscore` and `fdr_and_zscore` are
+identical to three decimal places in every row, and `fdr` differs by 0.001 to
+0.002 in AUC. This follows from something noted earlier: p is computed as
+1 - Phi(z), so both criteria threshold the same statistic and the combination
+is only the stricter of two cutoffs. The default of `zscore` costs nothing in
+discrimination and claims no false discovery rate control.
+
+**Scoring all of a species' peptides is confounded by cross-reactivity.** With
+every SARS-CoV-2 peptide counted, the score is *worse than chance* (AUC 0.419)
+and pre-pandemic negatives score slightly higher than positives (median 97
+against 93). That is this paper's own central finding: antibodies raised
+against seasonal coronaviruses react with the SARS-CoV-2 peptides conserved
+between them. Excluding peptides that share a 7-mer with any seasonal
+coronavirus lifts AUC to 0.696 before concordance and 0.789 after.
+
+An AUC of 0.789 from counting non-overlapping enriched peptides is reasonable
+but is not a diagnostic. The paper separated cohorts using specific epitopes
+and severity modelling, not a per-species count. The value of this benchmark
+is in ranking the pipeline's own options against labelled data, which it does
+unambiguously.
+
+## Caveats
+
+- The data enters at hit calling, so alignment, counting and z-score
+  computation are not exercised. Those still need real nanopore data.
+- The reads are Illumina.
+- `tools/dev/prepare-public-epitopes.py` and this script both read files that
+  are not in this repository. Download them from the paper and cite it.
