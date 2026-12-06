@@ -10,7 +10,7 @@ Every optional stage is gated by its own flag, and each flag is actually read.
 */
 
 include { IEDB      } from '../subworkflows/local/iedb.nf'
-include { FHIR      } from './fhir_report.nf'
+include { FHIR      } from '../subworkflows/local/fhir.nf'
 include { VISUALIZE } from '../subworkflows/local/visualize.nf'
 include { DASHBOARD } from '../subworkflows/local/dashboard.nf'
 include { AGG       } from '../subworkflows/local/aggregate.nf'
@@ -83,7 +83,7 @@ workflow PHIPSEQ {
 
     if (asFlag(params.output_fhir_report)) {
         FHIR(
-            ch_wide,
+            ch_zscore,
             file(params.peptide_table, checkIfExists: true),
             ch_virus_scores,
             ch_hits_matrix

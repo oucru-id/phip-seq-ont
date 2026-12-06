@@ -663,7 +663,8 @@ def main(argv=None):
         )
 
     log(f"wrote {written} bundles")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

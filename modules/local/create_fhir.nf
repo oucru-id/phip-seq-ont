@@ -1,7 +1,3 @@
-#!/usr/bin/env nextflow
-
-nextflow.enable.dsl=2
-
 process CREATE_FHIR {
 
     input:
@@ -57,37 +53,4 @@ process CREATE_FHIR {
     echo '{"resourceType": "Bundle", "type": "transaction", "entry": []}' > fhir/stub.fhir.json
     printf '"%s":\\n    python: stub\\n' "${task.process}" > versions.yml
     """
-}
-
-workflow FHIR {
-    take:
-        dump_wide_csv
-        peptide_table
-        virus_score_files
-        hits_matrix
-
-    main:
-        // Nextflow refuses to stage two inputs with the same filename in one
-        // task, so each optional metadata slot gets its own placeholder.
-        def no_org      = file("${projectDir}/assets/NO_FILE_ORGANIZATION", checkIfExists: true)
-        def no_prac     = file("${projectDir}/assets/NO_FILE_PRACTITIONER", checkIfExists: true)
-        def no_patient  = file("${projectDir}/assets/NO_FILE_PATIENT", checkIfExists: true)
-        def no_specimen = file("${projectDir}/assets/NO_FILE_SPECIMEN", checkIfExists: true)
-
-        CREATE_FHIR(
-            dump_wide_csv
-                .flatten()
-                .filter { path -> path.name.contains('zscore') },
-            peptide_table,
-            virus_score_files,
-            hits_matrix,
-            params.fhir_organization_metadata ? file(params.fhir_organization_metadata, checkIfExists: true) : no_org,
-            params.fhir_practitioner_metadata ? file(params.fhir_practitioner_metadata, checkIfExists: true) : no_prac,
-            params.fhir_patient_metadata      ? file(params.fhir_patient_metadata,      checkIfExists: true) : no_patient,
-            params.fhir_specimen_metadata     ? file(params.fhir_specimen_metadata,     checkIfExists: true) : no_specimen
-        )
-
-    emit:
-        fhir_output = CREATE_FHIR.out.fhir_output
-        versions    = CREATE_FHIR.out.versions
 }

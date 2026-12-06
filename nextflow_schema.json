@@ -466,6 +466,28 @@
           "format": "file-path",
           "exists": true,
           "description": "CSV of specimen details, keyed by sample. Collection times come from here and are never invented."
+        },
+        "run_fhir_validation": {
+          "type": ["boolean", "string"],
+          "default": true,
+          "description": "Check the bundles before anybody loads them.",
+          "help_text": "The default check is structural and needs no network: valid JSON, required elements, and every internal reference resolving inside the bundle, which is what a transaction bundle needs to load in one go."
+        },
+        "fhir_validation_strict": {
+          "type": ["boolean", "string"],
+          "default": false,
+          "description": "Fail the run when a bundle has validation errors, rather than only reporting them."
+        },
+        "fhir_validator_jar": {
+          "type": "string",
+          "format": "file-path",
+          "exists": true,
+          "description": "Path to the HL7 FHIR validator jar, to also validate against a profile.",
+          "help_text": "A separate step because it needs a JVM, several hundred megabytes of definitions, and usually network access the first time it runs."
+        },
+        "fhir_ig": {
+          "type": "string",
+          "description": "Implementation guide for the HL7 validator, for example hl7.fhir.uv.genomics-reporting#3.0.0."
         }
       }
     },
